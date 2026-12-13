@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Mekan Formu – Biletix. Renkler ve stiller: tema.css -->
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.biletix.biletix.MekanFormuController"
+            stylesheets="@tema.css"
+            prefHeight="640.0" prefWidth="900.0">
+
+    <!-- ===== ÜST BAŞLIK ===== -->
+    <top>
+        <VBox>
+            <HBox alignment="CENTER_LEFT" styleClass="baslik-cubugu">
+                <Label text="biletix" styleClass="logo"/>
+                <Label text="●" styleClass="logo-nokta"/>
+                <Label text="Mekan Yönetimi" styleClass="baslik-alt"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Yeni Mekan" styleClass="rozet"/>
+            </HBox>
+            <Region styleClass="serit"/>
+        </VBox>
+    </top>
+
+    <!-- ===== İÇERİK ===== -->
+    <center>
+        <HBox spacing="20.0">
+            <padding><Insets bottom="20.0" left="24.0" right="24.0" top="20.0"/></padding>
+
+            <!-- Sol kart: Mekan bilgileri -->
+            <VBox spacing="14.0" HBox.hgrow="ALWAYS" prefWidth="420.0" styleClass="kart">
+                <HBox alignment="CENTER_LEFT" spacing="8.0">
+                    <Region styleClass="isaret,isaret-lacivert"/>
+                    <Label text="Mekan Bilgileri" styleClass="kart-baslik"/>
+                </HBox>
+                <Separator/>
+
+                <Label text="MEKAN ADI" styleClass="alan-etiketi"/>
+                <TextField fx:id="txtMekanAdi" promptText="Örn. Zorlu PSM" styleClass="giris"/>
+
+                <GridPane hgap="12.0" vgap="6.0">
+                    <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                    </columnConstraints>
+                    <Label text="ŞEHİR" styleClass="alan-etiketi" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                    <Label text="İLÇE" styleClass="alan-etiketi" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                    <ComboBox fx:id="cmbSehir" maxWidth="Infinity" promptText="Şehir seçin" styleClass="giris"
+                              GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                    <ComboBox fx:id="cmbIlce" maxWidth="Infinity" promptText="İlçe seçin" styleClass="giris"
+                              GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                </GridPane>
+
+                <Label text="ADRES" styleClass="alan-etiketi"/>
+                <TextArea fx:id="txtAdres" prefRowCount="3" wrapText="true" promptText="Açık adres"
+                          styleClass="giris" VBox.vgrow="ALWAYS"/>
+            </VBox>
+
+            <!-- Sağ kart: Salonlar -->
+            <VBox spacing="12.0" HBox.hgrow="ALWAYS" prefWidth="420.0" styleClass="kart">
+                <HBox alignment="CENTER_LEFT" spacing="8.0">
+                    <Region styleClass="isaret,isaret-kirmizi"/>
+                    <Label text="Salonlar" styleClass="kart-baslik"/>
+                </HBox>
+                <Separator/>
+
+                <Label text="SALON ADI" styleClass="alan-etiketi"/>
+                <TextField fx:id="txtSalonAdi" promptText="Örn. Ana Salon" styleClass="giris"/>
+
+                <GridPane hgap="12.0" vgap="6.0">
+                    <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                    </columnConstraints>
+                    <Label text="SIRA SAYISI" styleClass="alan-etiketi" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                    <Label text="SIRA BAŞI KOLTUK" styleClass="alan-etiketi" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                    <Spinner fx:id="spnSiraSayisi" editable="true" maxWidth="Infinity" min="1" max="26" initialValue="10"
+                             GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                    <Spinner fx:id="spnKoltukSayisi" editable="true" maxWidth="Infinity" min="1" max="100" initialValue="20"
+                             GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+                    <Label text="VIP SIRA SAYISI" styleClass="alan-etiketi,vurgulu" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                    <Label text="AYAKTA KAPASİTE" styleClass="alan-etiketi" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                    <Spinner fx:id="spnVipSira" editable="true" maxWidth="Infinity" min="0" max="26" initialValue="2"
+                             GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                    <Spinner fx:id="spnAyakta" editable="true" maxWidth="Infinity" min="0" max="10000" initialValue="0" amountToStepBy="50"
+                             GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+                </GridPane>
+
+                <Label text="SALON DÜZENİ" styleClass="alan-etiketi"/>
+                <ComboBox fx:id="cmbDuzen" maxWidth="Infinity" styleClass="giris"/>
+
+                <Button fx:id="btnSalonEkle" onAction="#salonEkle" text="+  Salon Ekle" maxWidth="Infinity"
+                        styleClass="dugme,dugme-lacivert"/>
+
+                <ListView fx:id="lstSalonlar" prefHeight="110.0" VBox.vgrow="ALWAYS" styleClass="liste"/>
+            </VBox>
+        </HBox>
+    </center>
+
+    <!-- ===== ALT ÇUBUK ===== -->
+    <bottom>
+        <HBox alignment="CENTER_RIGHT" styleClass="alt-cubuk">
+            <Label fx:id="lblDurum" text="Tüm alanları doldurup kaydedin." styleClass="durum"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnIptal" onAction="#iptal" text="İptal" prefWidth="110.0"
+                    styleClass="dugme,dugme-cerceve"/>
+            <Button fx:id="btnKaydet" onAction="#kaydet" text="Mekanı Kaydet" prefWidth="150.0" defaultButton="true"
+                    styleClass="dugme,dugme-kirmizi"/>
+        </HBox>
+    </bottom>
+</BorderPane>
