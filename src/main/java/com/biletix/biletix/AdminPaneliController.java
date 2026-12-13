@@ -87,7 +87,7 @@ public class AdminPaneliController {
 
         // ----- Tablo: her zaman tarihe (sonra saate) göre sıralı
         SortedList<Etkinlik> sirali = new SortedList<>(filtreli,
-                Comparator.comparingInt(Etkinlik::getDate).thenComparingInt(Etkinlik::getTime));
+                Comparator.comparing(Etkinlik::getDate));
         tblEtkinlikler.setItems(sirali);
         tblEtkinlikler.setPlaceholder(new Label("Aramanıza uyan etkinlik yok."));
         sutunlariHazirla();
@@ -98,7 +98,7 @@ public class AdminPaneliController {
                 @Override protected void updateItem(Etkinlik e, boolean empty) {
                     super.updateItem(e, empty);
                     getStyleClass().remove("gecmis");
-                    if (!empty && e != null && VeriDeposu.tarih(e.getDate()).isBefore(LocalDate.now())) {
+                    if (!empty && e != null && e.getDate().toLocalDate().isBefore(LocalDate.now())) {
                         getStyleClass().add("gecmis");
                     }
                 }
@@ -155,7 +155,7 @@ public class AdminPaneliController {
         LocalDate bugun = LocalDate.now();
 
         filtreli.setPredicate(e -> {
-            LocalDate t = VeriDeposu.tarih(e.getDate());
+            LocalDate t = e.getDate().toLocalDate();
             if (!gecmis && t.isBefore(bugun)) return false;
             if (bas != null && t.isBefore(bas)) return false;
             if (bit != null && t.isAfter(bit)) return false;
@@ -199,7 +199,7 @@ public class AdminPaneliController {
         // Uzun metin kesilmesin diye içerik kendi etiketlerimizle
         Label onayAd = new Label(e.getName());
         onayAd.getStyleClass().add("kart-baslik");
-        Label onayBilgi = new Label(VeriDeposu.tarih(e.getDate()).format(TARIH) + "  ·  " + saat(e)
+        Label onayBilgi = new Label(e.getDate().format(TARIH) + "  ·  " + saat(e)
                 + "\n" + mekanAdi(e) + "  ·  " + e.getPlace().getName());
         onayBilgi.getStyleClass().add("sayac");
         Label onayUyari = new Label("Bu işlem geri alınamaz.");
@@ -276,8 +276,8 @@ public class AdminPaneliController {
     private void sutunlariHazirla() {
         colTarih.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue()));
         colTarih.setCellFactory(c -> ikiSatirliHucre(
-                e -> VeriDeposu.tarih(e.getDate()).format(DateTimeFormatter.ofPattern("dd MMM yyyy", TR)),
-                e -> VeriDeposu.tarih(e.getDate()).format(DateTimeFormatter.ofPattern("EEEE", TR)) + "  ·  " + saat(e)));
+                e -> e.getDate().format(DateTimeFormatter.ofPattern("dd MMM yyyy", TR)),
+                e -> e.getDate().format(DateTimeFormatter.ofPattern("EEEE", TR)) + "  ·  " + saat(e)));
 
         colAd.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue()));
         colAd.setCellFactory(c -> ikiSatirliHucre(Etkinlik::getName, Etkinlik::getDescrip));
@@ -343,7 +343,7 @@ public class AdminPaneliController {
     // ================= Yardımcılar =================
 
     private static String saat(Etkinlik e) {
-        return String.format("%02d:%02d", e.getTime() / 100, e.getTime() % 100);
+        return e.getDate().format(DateTimeFormatter.ofPattern("HH:mm"));
     }
 
     private String mekanAdi(Etkinlik e) {

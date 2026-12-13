@@ -1,6 +1,10 @@
 package model;
 
-public class Sanatci {
+import java.io.Serializable;
+import java.util.UUID;
+
+public class Sanatci implements Serializable {
+    private String id = UUID.randomUUID().toString();
     private String firstName;
     private String lastName;
     private int age;
@@ -14,6 +18,7 @@ public class Sanatci {
         this.bio=bio;
         this.genre=genre;
     }
+    public String getId(){return id;}
     public String getFirstName(){return firstName;}
     public String getLastName(){return lastName;}
     /** Ad ve soyad birlikte, ör. "Ayla Demir". */

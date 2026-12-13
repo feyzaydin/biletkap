@@ -44,21 +44,23 @@ ekran kodu) tamamen sınıfın sahibine aittir.
 
 ## 2. 1. Kişi'nin sağladıkları — Etkinlik, Mekan, Salon, Koltuk
 
-Tarih ve saat `int` olarak tutulur: tarih `yyyyMMdd` (ör. `20261218`), saat `HHmm`
-(ör. `2030`). `LocalDate` çevirisi için `VeriDeposu.tarih(int)` ve
-`VeriDeposu.tarihInt(LocalDate)` kullanılır.
+Ortak kurallara uygundur: fiyat `BigDecimal`, tarih/saat tek bir `LocalDateTime`,
+her model nesnesinin `UUID` ile oluşturulmuş `String` id'si var, listeler dışarıya
+değiştirilemez `List` kopyası olarak verilir, model sınıfları `Serializable`'dır.
+Eleman eklemek/çıkarmak için ilgili metod kullanılır (`addSalon`, `addArtist`, `add`...).
 
 ```java
 package model;
 
-public abstract class Etkinlik {
+public abstract class Etkinlik implements Serializable {
     // Alt sınıflar: Konser, Tiyatro, StandUp, Festival
+    // Kurucu ör.: new Konser(String ad, LocalDateTime tarih, Salon salon, String aciklama, Sanatci s, int yasSiniri)
+    public String getId();
     public String getName();
     public String getDescrip();
-    public int getDate();                     // yyyyMMdd
-    public int getTime();                     // HHmm
+    public LocalDateTime getDate();           // tarih ve saat
     public Salon getPlace();
-    public double getPrice();                 // temel bilet fiyatı (₺)
+    public BigDecimal getPrice();             // temel bilet fiyatı (₺)
     public int getAge_limit();                // 0 = genel izleyici
     public String getPoster();                // afiş görselinin adresi (file:/... URI), yoksa null
     public abstract String getTur();          // "Konser", "Tiyatro", "StandUp", "Festival"
@@ -69,34 +71,40 @@ public abstract class Etkinlik {
     public Set<String> getDoluKoltuklar();    // değiştirilemez kopya, koltuk kodları
     public void doldur(String koltukKodu);    // bkz. Bölüm 5
     public void bosalt(String koltukKodu);    // bkz. Bölüm 5
+
+    // Düzenlemede yeni nesne oluşturulursa eski etkinliğin id'sini ve doluluğunu devralır
+    public void eskisindenDevral(Etkinlik eski);
 }
 
 public interface Sanatci_Icerir {             // Konser, Tiyatro, StandUp
     Sanatci getArtist();                      // Tiyatro'da başrol (ilk oyuncu)
 }
-// Tiyatro ve Festival ayrıca: public ArrayList<Sanatci> getArtists();
+// Tiyatro ve Festival ayrıca: public List<Sanatci> getArtists();
 // Festival ayrıca: getDuration() (gün), getSponsors()
 
-public class Salon {
+public class Salon implements Serializable {
+    public String getId();
     public String getName();
     public SalonDuzeni getDuzen();            // KLASIK, ORTA_KORIDORLU, AMFI, ARENA
     public int getLine_number();              // sıra sayısı (A, B, C...; en fazla 26)
     public int getSeats_per_line();
     public int getVipline_number();           // öndeki kaç sıra VIP
     public int getStanding_capacity();
-    public ArrayList<Koltuk> getKoltuks();
+    public List<Koltuk> getKoltuks();
     public Koltuk getKoltuk(String kod);      // "C12" → koltuk, yoksa null
 }
 
-public class Mekan {
+public class Mekan implements Serializable {
+    public String getId();
     public String getName();
     public String getAddress();
     public Ilce getDistrict();
     public Sehir getCity();
-    public ArrayList<Salon> getSalons();
+    public List<Salon> getSalons();
 }
 
-public class Koltuk {                         // yalnızca yerleşim bilgisi; doluluk Etkinlik'te
+public class Koltuk implements Serializable { // yalnızca yerleşim bilgisi; doluluk Etkinlik'te
+    public String getId();
     public char getLine();                    // 'A', 'B'...
     public int getNumber();
     public boolean isVip();
@@ -105,9 +113,11 @@ public class Koltuk {                         // yalnızca yerleşim bilgisi; do
 
 public class EtkinlikKatalogu {               // Singleton
     public static EtkinlikKatalogu getInstance();
-    public ArrayList<Etkinlik> getEvents();
+    public List<Etkinlik> getEvents();
+    public Optional<Etkinlik> bul(String id);
     public void add(Etkinlik e);
     public void remove(Etkinlik e);
+    public void degistir(Etkinlik eski, Etkinlik yeni);   // düzenlenen etkinliği aynı sırada değiştirir
 }
 ```
 
@@ -294,14 +304,9 @@ gösterilir; stack trace ekrana basılmaz.
   doğrudan dolu/boş yapabiliyor (gişe satışı, iptal). Bu, Bölüm 5'teki "yalnızca
   `SatisYoneticisi`" kuralının dışında kalıyor. Seçenekler: yönetici için istisna
   tanımlamak ya da paneli `SatisYoneticisi` üzerinden çalışacak şekilde değiştirmek.
-- **Tipler:** Ortak kurallar para için `BigDecimal`, tarih için `LocalDateTime` ve her
-  model nesnesi için `String` id istiyor; 1. Kişi'nin sınıfları şu an `double` fiyat,
-  `int` tarih/saat kullanıyor ve id yerine nesnenin kendisini / koltuk kodunu kullanıyor.
-  `Bilet.fiyatHesapla()` (`BigDecimal`) ile `Etkinlik.getPrice()` (`double`) arasında
-  çeviri gerekiyor.
-- **Kaydetme:** Veriler şu an yalnızca bellekte (`com.biletix.biletix.VeriDeposu`).
-  3. Kişi'nin `VeriDeposu`'su ile aynı adı taşıyor; paketleri farklı olsa da biri
-  yeniden adlandırılabilir.
+- **Kaydetme:** Model sınıfları `Serializable`; dosyaya yazma henüz yok, veriler bellekte
+  (`com.biletix.biletix.VeriDeposu`). Bu sınıf 3. Kişi'nin `VeriDeposu`'su ile aynı adı
+  taşıyor; paketleri farklı olsa da biri yeniden adlandırılabilir.
 
 ## 8. Değişiklik süreci
 

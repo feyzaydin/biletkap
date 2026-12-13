@@ -1,46 +1,48 @@
 package model;
 
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
-public abstract class Etkinlik {
+public abstract class Etkinlik implements Serializable {
+    private String id = UUID.randomUUID().toString();
     private String name;
-    private int date;
-    private int time;
+    private LocalDateTime date;          // tarih ve saat birlikte
     private Salon place;
     private String descrip;
     private int age_limit;
-    private double price;
+    private BigDecimal price = BigDecimal.ZERO;
     /** Afiş görselinin adresi (file:/... URI). Afişi olmayan etkinlikte null. */
     private String poster;
     /** Bu etkinlikte dolu olan koltukların kodları ("A1", "C12"...). Her etkinliğin kendi listesi vardır. */
     private Set<String> doluKoltuklar = new HashSet<>();
 
-    public Etkinlik(String name, int date,int time, Salon place, String descrip, int age_limit){
+    public Etkinlik(String name, LocalDateTime date, Salon place, String descrip, int age_limit){
         this.name=name;
         this.date=date;
-        this.time=time;
         this.place=place;
         this.descrip=descrip;
         this.age_limit=age_limit;
     }
 
+    public String getId(){ return id;}
     public String getName(){ return name;}
-    public int getDate(){ return date;}
-    public int getTime(){ return time;}
+    public LocalDateTime getDate(){ return date;}
     public Salon getPlace(){ return place;}
     public String getDescrip(){ return descrip;}
     public int getAge_limit(){ return age_limit;}
-    public double getPrice(){ return price;}
+    public BigDecimal getPrice(){ return price;}
     public String getPoster(){ return poster;}
 
     public void setName(String name){ this.name=name;}
-    public void setDate(int date){ this.date=date;}
-    public void setTime(int time){ this.time=time;}
+    public void setDate(LocalDateTime date){ this.date=date;}
     public void setPlace(Salon place){ this.place=place;}
     public void setDescrip(String descrip){ this.descrip=descrip;}
     public void setAge_limit(int age_limit){ this.age_limit=age_limit;}
-    public void setPrice(double price){ this.price=price;}
+    public void setPrice(BigDecimal price){ this.price=price;}
     public void setPoster(String poster){ this.poster=poster;}
 
     public boolean isDolu(Koltuk k){ return doluKoltuklar.contains(k.getKod());}
@@ -48,6 +50,15 @@ public abstract class Etkinlik {
     public Set<String> getDoluKoltuklar(){ return Set.copyOf(doluKoltuklar);}
     public void doldur(String kod){ doluKoltuklar.add(kod);}
     public void bosalt(String kod){ doluKoltuklar.remove(kod);}
+
+    /**
+     * Etkinlik düzenlenirken yeni bir nesne oluşturulursa (ör. türü değiştiyse) eski etkinliğin
+     * kimliğini ve dolu koltuklarını devralır; böylece biletler ve raporlar aynı etkinliği görmeye devam eder.
+     */
+    public void eskisindenDevral(Etkinlik eski){
+        this.id=eski.id;
+        this.doluKoltuklar=new HashSet<>(eski.doluKoltuklar);
+    }
 
     public abstract String getTur();
 }

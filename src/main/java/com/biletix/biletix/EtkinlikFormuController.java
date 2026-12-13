@@ -19,8 +19,10 @@ import model.*;
 
 import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -321,13 +323,13 @@ public class EtkinlikFormuController {
         if (ad.isEmpty())             { hata("Etkinlik adı boş olamaz."); txtAd.requestFocus(); return; }
         if (aciklama.isEmpty())       { hata("Açıklama boş olamaz."); txtAciklama.requestFocus(); return; }
         if (tarih == null)            { hata("Lütfen bir tarih seçin."); dpTarih.requestFocus(); return; }
-        boolean tarihDegismedi = duzenlenen != null && VeriDeposu.tarihInt(tarih) == duzenlenen.getDate();
+        boolean tarihDegismedi = duzenlenen != null && tarih.equals(duzenlenen.getDate().toLocalDate());
         if (tarih.isBefore(LocalDate.now()) && !tarihDegismedi) { hata("Geçmiş bir tarih seçilemez."); return; }
 
         LocalTime saat = saatiOku();
         if (saat == null)             { hata("Saat SS:DD biçiminde olmalı (örn. 20:30)."); cmbSaat.requestFocus(); return; }
 
-        Double fiyat = fiyatiOku();
+        BigDecimal fiyat = fiyatiOku();
         if (fiyat == null)            { hata("Geçerli bir fiyat girin (örn. 450 veya 450,50). Fiyat negatif olamaz."); txtFiyat.requestFocus(); return; }
         if (yas == null)              { hata("Lütfen yaş sınırı seçin."); return; }
         if (cmbMekan.getValue() == null) { hata("Lütfen bir mekan seçin."); cmbMekan.requestFocus(); return; }
@@ -339,9 +341,7 @@ public class EtkinlikFormuController {
         }
         if (yeniAfis == null && mevcutAfis == null) { hata("Lütfen bir afiş ekleyin (PNG veya JPG)."); return; }
 
-        // Model tarihi ve saati int olarak tutuyor: yyyyMMdd ve HHmm
-        int tarihInt = tarih.getYear() * 10000 + tarih.getMonthValue() * 100 + tarih.getDayOfMonth();
-        int saatInt = saat.getHour() * 100 + saat.getMinute();
+        LocalDateTime tarihSaat = LocalDateTime.of(tarih, saat);
 
         Etkinlik etkinlik;
         if (seciliTur.cokluSanatci) {
@@ -351,11 +351,11 @@ public class EtkinlikFormuController {
                 return;
             }
             if (seciliTur == EtkinlikTuru.TIYATRO) {
-                Tiyatro t = new Tiyatro(ad, tarihInt, saatInt, salon, aciklama, cokluSanatcilar.get(0), yas);
+                Tiyatro t = new Tiyatro(ad, tarihSaat, salon, aciklama, cokluSanatcilar.get(0), yas);
                 cokluSanatcilar.stream().skip(1).forEach(t::addArtist);
                 etkinlik = t;
             } else {
-                Festival f = new Festival(ad, tarihInt, saatInt, salon, aciklama, yas, spnSure.getValue());
+                Festival f = new Festival(ad, tarihSaat, salon, aciklama, yas, spnSure.getValue());
                 cokluSanatcilar.forEach(f::addArtist);
                 sponsorlar.forEach(f::addSponsor);
                 etkinlik = f;
@@ -372,12 +372,12 @@ public class EtkinlikFormuController {
                 return;
             }
             etkinlik = seciliTur == EtkinlikTuru.KONSER
-                    ? new Konser(ad, tarihInt, saatInt, salon, aciklama, sanatci, yas)
-                    : new StandUp(ad, tarihInt, saatInt, salon, aciklama, yas, sanatci);
+                    ? new Konser(ad, tarihSaat, salon, aciklama, sanatci, yas)
+                    : new StandUp(ad, tarihSaat, salon, aciklama, yas, sanatci);
         }
         etkinlik.setPrice(fiyat);
-        // Düzenlemede yeni nesne oluşturuluyor: dolu koltuklar eskisinden aktarılmalı (salon aynı, yukarıda denetlendi)
-        if (duzenlenen != null) duzenlenen.getDoluKoltuklar().forEach(etkinlik::doldur);
+        // Düzenlemede yeni nesne oluşturuluyor: kimlik ve dolu koltuklar eskisinden devralınır (salon aynı, yukarıda denetlendi)
+        if (duzenlenen != null) etkinlik.eskisindenDevral(duzenlenen);
 
         // Afiş en son kopyalanır: önceki denetimlerden biri başarısız olursa boşuna dosya oluşmasın
         String afis = mevcutAfis;
@@ -393,11 +393,10 @@ public class EtkinlikFormuController {
         mevcutAfis = afis;      // düzenlemede tekrar kaydedilirse aynı dosya yeniden kopyalanmasın
         yeniAfis = null;
 
-        List<Etkinlik> katalog = EtkinlikKatalogu.getInstance().getEvents();
+        EtkinlikKatalogu katalog = EtkinlikKatalogu.getInstance();
         if (duzenlenen != null) {
             // Tür değişmiş olabilir (ör. konser → festival); bu yüzden nesne yeniden oluşturulup aynı yere konur
-            int sira = katalog.indexOf(duzenlenen);
-            if (sira >= 0) katalog.set(sira, etkinlik); else katalog.add(etkinlik);
+            katalog.degistir(duzenlenen, etkinlik);
             duzenlenen = etkinlik;
         } else {
             katalog.add(etkinlik);
@@ -410,7 +409,7 @@ public class EtkinlikFormuController {
 
         formuTemizle();
         basari(etkinlik.getTur() + " \"" + etkinlik.getName() + "\" kataloğa eklendi ("
-                + katalog.size() + " etkinlik).");
+                + katalog.getEvents().size() + " etkinlik).");
     }
 
     @FXML
@@ -445,8 +444,8 @@ public class EtkinlikFormuController {
 
         txtAd.setText(e.getName());
         txtAciklama.setText(e.getDescrip());
-        dpTarih.setValue(VeriDeposu.tarih(e.getDate()));
-        cmbSaat.getEditor().setText(String.format("%02d:%02d", e.getTime() / 100, e.getTime() % 100));
+        dpTarih.setValue(e.getDate().toLocalDate());
+        cmbSaat.getEditor().setText(e.getDate().format(SAAT_BICIMI));
         txtFiyat.setText(String.format(TR, "%.2f", e.getPrice()));
         if (!cmbYas.getItems().contains(e.getAge_limit())) cmbYas.getItems().add(e.getAge_limit());
         cmbYas.setValue(e.getAge_limit());
@@ -629,12 +628,11 @@ public class EtkinlikFormuController {
         }
     }
 
-    /** Fiyatı okur; boş, negatif, sayı olmayan (NaN/Infinity dahil) değerlerde null döner. */
-    private Double fiyatiOku() {
+    /** Fiyatı BigDecimal olarak okur (2 kuruş hanesi); boş, negatif ya da sayı olmayan değerlerde null döner. */
+    private BigDecimal fiyatiOku() {
         String yazi = metin(txtFiyat).replace(',', '.');
-        if (!yazi.matches("\\d+(\\.\\d{1,2})?")) return null;   // yalnızca 450 / 450.5 / 450.50
-        double d = Double.parseDouble(yazi);
-        return Double.isFinite(d) && d >= 0 ? d : null;
+        if (!yazi.matches("\\d+(\\.\\d{1,2})?")) return null;   // yalnızca 450 / 450.5 / 450.50 (eksi işareti geçmez)
+        return new BigDecimal(yazi).setScale(2);
     }
 
     private void formuTemizle() {

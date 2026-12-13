@@ -4,6 +4,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import model.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.Random;
@@ -33,16 +34,6 @@ public final class VeriDeposu {
     /** Bir salonun hangi mekana ait olduğunu bulur (Etkinlik yalnızca Salon tutar). */
     public static Optional<Mekan> mekanBul(Salon salon) {
         return MEKANLAR.stream().filter(m -> m.getSalons().contains(salon)).findFirst();
-    }
-
-    /** yyyyMMdd biçimindeki int tarihi LocalDate'e çevirir. */
-    public static LocalDate tarih(int yyyyMMdd) {
-        return LocalDate.of(yyyyMMdd / 10000, yyyyMMdd / 100 % 100, yyyyMMdd % 100);
-    }
-
-    /** LocalDate'i modelin kullandığı yyyyMMdd int biçimine çevirir. */
-    public static int tarihInt(LocalDate t) {
-        return t.getYear() * 10000 + t.getMonthValue() * 100 + t.getDayOfMonth();
     }
 
     private static void ornekVerileriYukle() {
@@ -88,35 +79,35 @@ public final class VeriDeposu {
         Salon kordon = MEKANLAR.get(3).getSalons().get(0);
         LocalDate bugun = LocalDate.now();
 
-        Konser yaz = new Konser("Yaz Akşamı Konseri", tarihInt(bugun.plusDays(5)), 2100, anaSalon,
+        Konser yaz = new Konser("Yaz Akşamı Konseri", bugun.plusDays(5).atTime(21, 0), anaSalon,
                 "Sevilen şarkılarla açık hava havasında bir akşam.", sanatci("Deniz Aras"), 0);
-        yaz.setPrice(650);
+        yaz.setPrice(new BigDecimal("650"));
 
-        Tiyatro hamlet = new Tiyatro("Hamlet", tarihInt(bugun.plusDays(2)), 2000, moda,
+        Tiyatro hamlet = new Tiyatro("Hamlet", bugun.plusDays(2).atTime(20, 0), moda,
                 "Shakespeare klasiği, yeni bir yorumla.", sanatci("Ayla Demir"), 13);
         hamlet.addArtist(sanatci("Can Yurt"));
-        hamlet.setPrice(350);
+        hamlet.setPrice(new BigDecimal("350"));
 
-        StandUp gece = new StandUp("Gece Yarısı Gösterisi", tarihInt(bugun.plusDays(9)), 2030, kucukSalon,
+        StandUp gece = new StandUp("Gece Yarısı Gösterisi", bugun.plusDays(9).atTime(20, 30), kucukSalon,
                 "Gündelik hayata dair kahkaha dolu bir gösteri.", 18, sanatci("Mert Kaya"));
-        gece.setPrice(400);
+        gece.setPrice(new BigDecimal("400"));
 
-        Festival kordonFest = new Festival("Kordon Müzik Festivali", tarihInt(bugun.plusDays(20)), 1800, kordon,
+        Festival kordonFest = new Festival("Kordon Müzik Festivali", bugun.plusDays(20).atTime(18, 0), kordon,
                 "Üç gün boyunca rock, rap ve caz.", 0, 3);
         kordonFest.addArtist(sanatci("Kuzey Akın"));
         kordonFest.addArtist(sanatci("Rüzgar Aydın"));
         kordonFest.addArtist(sanatci("Ece Tan"));
         kordonFest.addSponsor("Örnek Banka");
         kordonFest.addSponsor("Örnek İçecek");
-        kordonFest.setPrice(900);
+        kordonFest.setPrice(new BigDecimal("900"));
 
-        Konser piyano = new Konser("Piyano Resitali", tarihInt(bugun.plusDays(14)), 1930, arena,
+        Konser piyano = new Konser("Piyano Resitali", bugun.plusDays(14).atTime(19, 30), arena,
                 "Klasik eserlerden oluşan bir resital.", sanatci("Selim Uçar"), 7);
-        piyano.setPrice(500);
+        piyano.setPrice(new BigDecimal("500"));
 
-        StandUp zeynep = new StandUp("Tek Kişilik Gösteri", tarihInt(bugun.plusDays(30)), 2100, moda,
+        StandUp zeynep = new StandUp("Tek Kişilik Gösteri", bugun.plusDays(30).atTime(21, 0), moda,
                 "Zeynep Er'in yeni gösterisi.", 16, sanatci("Zeynep Er"));
-        zeynep.setPrice(300);
+        zeynep.setPrice(new BigDecimal("300"));
 
         EtkinlikKatalogu katalog = EtkinlikKatalogu.getInstance();
         for (Etkinlik e : new Etkinlik[]{yaz, hamlet, gece, kordonFest, piyano, zeynep}) katalog.add(e);

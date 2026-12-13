@@ -1,8 +1,12 @@
 package model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
-public class Mekan {
+public class Mekan implements Serializable {
+    private String id = UUID.randomUUID().toString();
     private String name;
     private Ilce district;
     private String address;
@@ -19,9 +23,10 @@ public class Mekan {
         salons.add(salon);
     }
     public Sehir getCity(){return district.getSehir();}
+    public String getId(){ return id;}
     public String getName(){ return name;}
     public Ilce getDistrict(){return district;}
     public String getAddress(){return address;}
-    public ArrayList<Salon> getSalons(){return salons;}
+    public List<Salon> getSalons(){return List.copyOf(salons);}
 
 }

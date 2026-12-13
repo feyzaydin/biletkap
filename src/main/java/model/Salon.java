@@ -1,8 +1,12 @@
 package model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
-public class Salon {
+public class Salon implements Serializable {
+    private String id = UUID.randomUUID().toString();
     private String name;
     private int standing_capacity;
     private ArrayList<Koltuk> koltuks;
@@ -34,6 +38,7 @@ public class Salon {
         }
     }
 
+    public String getId(){ return id;}
     public String getName(){ return name;}
     public int getLine_number(){return line_number;}
     public int getSeats_per_line(){return seats_per_line;}
@@ -41,7 +46,7 @@ public class Salon {
     public int getStanding_capacity(){ return standing_capacity;}
     public SalonDuzeni getDuzen(){ return duzen;}
     public void setDuzen(SalonDuzeni duzen){ this.duzen=duzen;}
-    public ArrayList<Koltuk> getKoltuks(){ return koltuks;}
+    public List<Koltuk> getKoltuks(){ return List.copyOf(koltuks);}
     public Koltuk getKoltuk(String kod){
         for(Koltuk k : koltuks){
             if(k.getKod().equals(kod)){
