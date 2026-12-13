@@ -179,10 +179,7 @@ public class AdminPaneliController {
         duzenle.setOnAction(a -> etkinlikFormunuAc(e));
 
         MenuItem koltuklar = new MenuItem("▦   Koltukları Gör");
-        koltuklar.setOnAction(a -> {
-            KoltukPlani.ac(tblEtkinlikler.getScene().getWindow(), e, mekanAdi(e));
-            tblEtkinlikler.refresh();   // pencerede koltuk durumu değişmiş olabilir: doluluk sütununu yenile
-        });
+        koltuklar.setOnAction(a -> KoltukPlani.ac(tblEtkinlikler.getScene().getWindow(), e, mekanAdi(e)));
 
         MenuItem sil = new MenuItem("🗑   Sil");
         sil.getStyleClass().add("menu-sil");

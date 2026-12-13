@@ -397,7 +397,6 @@
 .koltuk-vip  { -fx-border-color: -lacivert; -fx-border-width: 2; -fx-text-fill: -lacivert; }
 .koltuk-dolu { -fx-background-color: -kirmizi; -fx-border-color: -kirmizi; -fx-text-fill: -beyaz; }
 .koltuk-dolu.koltuk-vip { -fx-background-color: -lacivert; -fx-border-color: -lacivert; -fx-text-fill: -beyaz; }
-.koltuk:hover { -fx-border-color: -siyah; -fx-border-width: 2; -fx-cursor: hand; }
 .sahne-arena { -fx-background-radius: 10; }
 .ayakta-alani {
     -fx-background-color: -bilgi-zemin;

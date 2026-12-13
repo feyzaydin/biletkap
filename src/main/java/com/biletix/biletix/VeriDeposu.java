@@ -112,7 +112,8 @@ public final class VeriDeposu {
         EtkinlikKatalogu katalog = EtkinlikKatalogu.getInstance();
         for (Etkinlik e : new Etkinlik[]{yaz, hamlet, gece, kordonFest, piyano, zeynep}) katalog.add(e);
 
-        // Koltuk planında görünsün diye her etkinlikte farklı oranda koltuk dolu olsun
+        // Örnek veri: daha önce satılmış biletleri temsil eder (koltuk planında görünsün diye).
+        // Gerçek satışlarda doldur() yalnızca SatisYoneticisi tarafından çağrılır.
         Random r = new Random(42);
         Etkinlik[] etkinlikler = {yaz, hamlet, gece, kordonFest, piyano, zeynep};
         double[] oranlar      = {0.35, 0.60, 0.20, 0.50, 0.10, 0.30};

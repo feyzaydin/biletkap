@@ -69,8 +69,8 @@ public abstract class Etkinlik implements Serializable {
     public boolean isDolu(Koltuk k);
     public int getDoluKoltukSayisi();
     public Set<String> getDoluKoltuklar();    // değiştirilemez kopya, koltuk kodları
-    public void doldur(String koltukKodu);    // bkz. Bölüm 5
-    public void bosalt(String koltukKodu);    // bkz. Bölüm 5
+    public void doldur(String koltukKodu);    // yalnızca SatisYoneticisi çağırır (bkz. Bölüm 5)
+    public void bosalt(String koltukKodu);    // yalnızca SatisYoneticisi çağırır (bkz. Bölüm 5)
 
     // Düzenlemede yeni nesne oluşturulursa eski etkinliğin id'sini ve doluluğunu devralır
     public void eskisindenDevral(Etkinlik eski);
@@ -135,12 +135,13 @@ public final class AfisDeposu {
     public static Image gorsel(String uri, double genislik, double yukseklik);
 }
 
-public final class KoltukPlani {              // yönetici koltuk planı penceresi
+public final class KoltukPlani {              // yönetici koltuk planı penceresi (yalnızca görüntüleme)
     public static void ac(Window sahip, Etkinlik etkinlik, String mekanAdi);
 }
 ```
 
-> `KoltukPlani` salonu kendi düzenine göre çizer (çizim: `SalonCizimi`).
+> `KoltukPlani` salonu kendi düzenine göre çizer (çizim: `SalonCizimi`); dolu/boş koltuklar
+> renkle ayrılır. Koltuk durumunu değiştirmez: Bölüm 5 gereği bu yalnızca `SatisYoneticisi`'nin işidir.
 > Müşterinin koltuk seçeceği ekran bu çizimi yeniden kullanabilir.
 
 ---
@@ -265,7 +266,7 @@ gösterilir; stack trace ekrana basılmaz.
 ## 5. Güvenlik kuralları (herkes için)
 
 - **Koltuk ve bilet durumu** (`Etkinlik.doldur/bosalt`, `setDurum`, `biletEkle`) yalnızca
-  `SatisYoneticisi` üzerinden değiştirilir (yönetici koltuk paneli için bkz. Bölüm 7). Ekranlar bu metodları doğrudan çağırmaz;
+  `SatisYoneticisi` üzerinden değiştirilir. Ekranlar bu metodları doğrudan çağırmaz;
   böylece ödeme yapılmadan koltuk dolu gösterilemez, bilet iki kez iade edilemez.
 - **Yetki kontrolü servis katmanında yapılır**, sadece butonu gizlemek yetmez.
   Raporlar yalnızca `ADMIN` ve `ORGANIZATOR` içindir.
@@ -300,10 +301,6 @@ gösterilir; stack trace ekrana basılmaz.
 
 ## 7. Açık konular (grubun kararı gerekiyor)
 
-- **Yönetici koltuk paneli:** `KoltukPlani`'nda yönetici bir koltuğa tıklayarak onu
-  doğrudan dolu/boş yapabiliyor (gişe satışı, iptal). Bu, Bölüm 5'teki "yalnızca
-  `SatisYoneticisi`" kuralının dışında kalıyor. Seçenekler: yönetici için istisna
-  tanımlamak ya da paneli `SatisYoneticisi` üzerinden çalışacak şekilde değiştirmek.
 - **Kaydetme:** Model sınıfları `Serializable`; dosyaya yazma henüz yok, veriler bellekte
   (`com.biletix.biletix.VeriDeposu`). Bu sınıf 3. Kişi'nin `VeriDeposu`'su ile aynı adı
   taşıyor; paketleri farklı olsa da biri yeniden adlandırılabilir.

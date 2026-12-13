@@ -23,7 +23,8 @@ import java.util.List;
 /**
  * Yönetici için bir etkinliğin koltuk planı.
  * Salon kendi düzenine göre çizilir (bkz. SalonCizimi). Dolu ve boş koltuklar renkle ayrılır.
- * Bir koltuğa tıklamak onu dolu ya da boş yapar (ör. gişe satışı, iptal); değişiklik hemen etkinliğe yazılır.
+ * Yalnızca görüntüleme yapar: koltuk durumu (Etkinlik.doldur/bosalt) yalnızca SatisYoneticisi üzerinden
+ * değiştirilir (ARAYUZLER.md Bölüm 5), bu yüzden panelden koltuk dolu/boş yapılamaz.
  */
 public final class KoltukPlani {
 
@@ -34,7 +35,7 @@ public final class KoltukPlani {
     private final Label lblDolu = etiket("", "istatistik-deger", "kirmizi");
     private final Label lblBos = etiket("", "istatistik-deger");
     private final Label lblVipDolu = etiket("", "istatistik-deger", "lacivert");
-    private final Label lblDurum = etiket("Bir koltuğa tıklayarak dolu ya da boş yapabilirsiniz.", "durum");
+    private final Label lblDurum = etiket("Koltukların üzerine gelince kodu ve durumu görünür.", "durum");
 
     private KoltukPlani(Etkinlik etkinlik) {
         this.etkinlik = etkinlik;
@@ -155,22 +156,13 @@ public final class KoltukPlani {
         Label l = etiket(String.valueOf(k.getNumber()), "koltuk");
         if (k.isVip()) l.getStyleClass().add("koltuk-vip");
         koltuguBoya(l, k);
-        l.setOnMouseClicked(e -> {
-            boolean doluydu = etkinlik.isDolu(k);
-            if (doluydu) etkinlik.bosalt(k.getKod()); else etkinlik.doldur(k.getKod());
-            koltuguBoya(l, k);
-            sayilariGuncelle();
-            lblDurum.setText(k.getKod() + (k.isVip() ? " (VIP)" : "") + (doluydu ? " boşaltıldı." : " dolu olarak işaretlendi."));
-        });
         return l;
     }
 
     private void koltuguBoya(Label l, Koltuk k) {
         boolean dolu = etkinlik.isDolu(k);
-        l.getStyleClass().remove("koltuk-dolu");
         if (dolu) l.getStyleClass().add("koltuk-dolu");
-        l.setTooltip(new Tooltip(k.getKod() + (k.isVip() ? " · VIP" : "") + (dolu ? " · Dolu" : " · Boş")
-                + "\nTıklayınca " + (dolu ? "boşaltılır" : "dolu yapılır")));
+        l.setTooltip(new Tooltip(k.getKod() + (k.isVip() ? " · VIP" : "") + (dolu ? " · Dolu" : " · Boş")));
     }
 
     private void sayilariGuncelle() {

@@ -48,7 +48,9 @@ public abstract class Etkinlik implements Serializable {
     public boolean isDolu(Koltuk k){ return doluKoltuklar.contains(k.getKod());}
     public int getDoluKoltukSayisi(){ return doluKoltuklar.size();}
     public Set<String> getDoluKoltuklar(){ return Set.copyOf(doluKoltuklar);}
+    /** Yalnızca SatisYoneticisi çağırır (satış). Ekranlar doğrudan çağırmaz: ARAYUZLER.md Bölüm 5. */
     public void doldur(String kod){ doluKoltuklar.add(kod);}
+    /** Yalnızca SatisYoneticisi çağırır (iade). Ekranlar doğrudan çağırmaz: ARAYUZLER.md Bölüm 5. */
     public void bosalt(String kod){ doluKoltuklar.remove(kod);}
 
     /**

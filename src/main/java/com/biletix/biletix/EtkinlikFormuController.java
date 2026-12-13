@@ -335,8 +335,7 @@ public class EtkinlikFormuController {
         if (cmbMekan.getValue() == null) { hata("Lütfen bir mekan seçin."); cmbMekan.requestFocus(); return; }
         if (salon == null)            { hata("Lütfen bir salon seçin."); cmbSalon.requestFocus(); return; }
         if (duzenlenen != null && duzenlenen.getDoluKoltukSayisi() > 0 && salon != duzenlenen.getPlace()) {
-            hata("Bu etkinlikte " + duzenlenen.getDoluKoltukSayisi() + " koltuk dolu; salon değiştirilemez. "
-                    + "Önce koltuk planından boşaltın.");
+            hata("Bu etkinlik için " + duzenlenen.getDoluKoltukSayisi() + " koltuk satılmış; salon değiştirilemez.");
             return;
         }
         if (yeniAfis == null && mevcutAfis == null) { hata("Lütfen bir afiş ekleyin (PNG veya JPG)."); return; }
