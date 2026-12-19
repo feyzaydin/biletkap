@@ -1,0 +1,15 @@
+/* 2. Kişi (Kullanıcı ve Bilet) ekranlarının tema.css'e ek stilleri. Renkler tema.css paletinden gelir. */
+.koltuk { -fx-cursor: hand; }
+.koltuk-dolu { -fx-cursor: default; }
+.koltuk-secili, .koltuk-secili.koltuk-vip {
+    -fx-background-color: #16A34A; -fx-border-color: #16A34A; -fx-text-fill: -beyaz;
+}
+.koltuk-sepette { -fx-background-color: #FDE68A; -fx-border-color: #D97706; -fx-text-fill: -siyah; -fx-cursor: default; }
+.alan-hatasi { -fx-text-fill: -kirmizi; -fx-font-size: 11px; }
+.giris.gecersiz { -fx-border-color: -kirmizi; }
+.giris.gecerli  { -fx-border-color: #16A34A; }
+.giris-karti { -fx-max-width: 520; }
+.sekme-baslik { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -siyah; }
+.toplam { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -lacivert; }
+.tab-pane > .tab-header-area > .headers-region > .tab { -fx-padding: 6 16 6 16; }
+.tab-pane > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: -beyaz; -fx-border-color: -kirmizi; -fx-border-width: 0 0 3 0; }

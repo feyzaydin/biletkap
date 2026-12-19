@@ -1,0 +1,33 @@
+package com.biletix.biletix;
+
+import model.Kullanici;
+import model.Musteri;
+import model.Rol;
+import model.Sepet;
+
+/**
+ * Oturumdaki kullanıcı ve sepeti. Sözleşmedeki EkranYoneticisi.getOturumdakiKullanici() 3. Kişi'ye aittir;
+ * o gelene kadar 2. Kişi ekranları oturumu buradan okur.
+ */
+public final class Oturum {
+    private static Kullanici kullanici;
+    private static Sepet sepet = new Sepet();
+
+    private Oturum() {}
+
+    public static Kullanici getKullanici() { return kullanici; }
+    public static Sepet getSepet() { return sepet; }
+
+    static void ac(Kullanici k) { kullanici = k; sepet = new Sepet(); }
+    static void kapat() { kullanici = null; sepet = new Sepet(); }
+
+    /** Yetki kontrolü ekranda değil burada yapılır: yalnızca butonu gizlemek yetmez (Bölüm 5). */
+    public static Musteri musteriGerekli() {
+        if (kullanici instanceof Musteri m) return m;
+        throw new SecurityException("Bu işlem için müşteri olarak giriş yapmalısınız.");
+    }
+
+    public static boolean yoneticiMi() {
+        return kullanici != null && (kullanici.getRol() == Rol.ADMIN || kullanici.getRol() == Rol.ORGANIZATOR);
+    }
+}
