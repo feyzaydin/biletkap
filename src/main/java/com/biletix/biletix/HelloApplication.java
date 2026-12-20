@@ -10,10 +10,10 @@ import java.io.IOException;
 public class HelloApplication extends Application {
     @Override
     public void start(Stage stage) throws IOException {
-        FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("/AdminPaneli.fxml"));
-        Scene scene = new Scene(fxmlLoader.load());
-        stage.setTitle("Biletix – Yönetici Paneli");
-        stage.setScene(scene);
-        stage.show();
+        // 2. Kişi: uygulama Giriş ekranıyla açılır; rolüne göre Yönetici Paneli ya da Müşteri ekranına geçilir.
+        VeriDeposu.baslat();
+        model.KullaniciDeposu.getInstance().ilkYoneticiyiHazirla().ifPresent(sifre ->
+                System.out.println("[biletix] İlk yönetici hesabı oluşturuldu -> kullanıcı adı: admin  şifre: " + sifre));
+        GirisEkrani.goster(stage);
     }
 }
