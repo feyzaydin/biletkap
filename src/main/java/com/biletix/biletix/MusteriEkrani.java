@@ -30,6 +30,7 @@ public final class MusteriEkrani {
     private final TableView<Bilet> tblSepet = new TableView<>();
     private final Label lblToplam = Ui.etiket("", "toplam");
     private final TableView<Bilet> tblBiletler = new TableView<>();
+    private final CheckBox chkIadeler = new CheckBox("İade edilenleri göster");   // 3. Kişi
 
     private MusteriEkrani(Stage pencere) {
         this.pencere = pencere;
@@ -45,13 +46,18 @@ public final class MusteriEkrani {
 
         tabSepet.setContent(sepetSayfasi());
         TabPane sekmeler = new TabPane(new Tab("Etkinlikler", etkinlikSayfasi()), tabSepet,
-                new Tab("Biletlerim", biletlerimSayfasi()));
+                new Tab("Biletlerim", biletlerimSayfasi()),
+                KampanyaSayfasi.sekme(musteri));   // 3. Kişi: kuponlar
         sekmeler.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         sekmeler.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> yenile());
 
         HBox alt = new HBox(lblDurum);
         alt.getStyleClass().add("alt-cubuk");
         Ui.durum(lblDurum, "Hoş geldiniz, " + musteri.getAd() + ". Bir etkinlik seçip koltuklarınızı belirleyin.", null);
+        int cikan = satis.SepetDeposu.sonTemizlenen();   // 3. Kişi: kayıtlı sepetten bayat biletler
+        if (cikan > 0)
+            Ui.durum(lblDurum, "Hoş geldiniz, " + musteri.getAd() + ". Sepetinizdeki " + cikan
+                    + " bilet artık satın alınamadığı (satıldı / etkinlik geçti) için çıkarıldı.", "hata");
 
         BorderPane kok = Ui.temali(new BorderPane(sekmeler, Ui.baslik("Bilet Al", kim, cikis), null, alt, null));
         pencere.setTitle("Biletix – " + musteri.getKullaniciAdi());
@@ -62,36 +68,87 @@ public final class MusteriEkrani {
 
     // ================= ETKİNLİKLER =================
 
-    private VBox etkinlikSayfasi() {
-        TableView<Etkinlik> t = new TableView<>();
-        t.getStyleClass().add("tablo");
-        t.getColumns().add(sutun("TARİH", e -> e.getDate().format(TARIH), 230));
-        t.getColumns().add(sutun("ETKİNLİK", Etkinlik::getName, 230));
-        t.getColumns().add(sutun("TÜR", Etkinlik::getTur, 90));
-        t.getColumns().add(sutun("MEKAN", e -> VeriDeposu.mekanBul(e.getPlace()).map(Mekan::getName).orElse("-")
-                + " · " + e.getPlace().getName(), 250));
-        t.getColumns().add(sutun("FİYAT", e -> Ui.tl(e.getPrice()), 100));
-        t.getColumns().add(sutun("YAŞ", e -> e.getAge_limit() == 0 ? "Genel" : e.getAge_limit() + "+", 70));
-        t.getColumns().add(sutun("BOŞ KOLTUK", e -> String.valueOf(e.getPlace().getKoltuks().size() - e.getDoluKoltukSayisi()), 100));
-        t.setItems(FXCollections.observableArrayList(EtkinlikKatalogu.getInstance().getEvents().stream()
-                .filter(e -> e.getDate().isAfter(LocalDateTime.now()))      // geçmiş etkinliğe bilet satılmaz
-                .sorted(Comparator.comparing(Etkinlik::getDate)).toList()));
-        t.setPlaceholder(new Label("Satışta etkinlik yok."));
-        VBox.setVgrow(t, Priority.ALWAYS);
+    /**
+     * Satıştaki etkinlikler afişli kartlar halinde (3. Kişi: tablo yerine galeri).
+     * Geçmiş etkinliklere bilet satılmaz; kart tıklanınca koltuk seçimi açılır.
+     */
+    private final FlowPane galeri = new FlowPane(18, 18);
 
-        Button sec = Ui.dugme("Koltuk Seç", "dugme-kirmizi");
-        sec.disableProperty().bind(t.getSelectionModel().selectedItemProperty().isNull());
-        sec.setOnAction(e -> koltukSec(t.getSelectionModel().getSelectedItem()));
-        t.setRowFactory(tv -> {
-            TableRow<Etkinlik> r = new TableRow<>();
-            r.setOnMouseClicked(ev -> { if (ev.getClickCount() == 2 && !r.isEmpty()) koltukSec(r.getItem()); });
-            return r;
-        });
+    /** Kartları yeniden çizer (boş koltuk sayıları satış/iade sonrası güncel kalsın). */
+    private void galeriDoldur() {
+        galeri.getChildren().clear();
+        EtkinlikKatalogu.getInstance().getEvents().stream()
+                .filter(e -> e.getDate().isAfter(LocalDateTime.now()))      // geçmiş etkinliğe bilet satılmaz
+                .sorted(Comparator.comparing(Etkinlik::getDate))
+                .forEach(e -> galeri.getChildren().add(etkinlikKarti(e)));
+        if (galeri.getChildren().isEmpty()) galeri.getChildren().add(new Label("Satışta etkinlik yok."));
+    }
+
+    private VBox etkinlikSayfasi() {
+        galeri.setPadding(new Insets(4));
+        galeriDoldur();
+
+        ScrollPane kaydir = new ScrollPane(galeri);
+        kaydir.setFitToWidth(true);
+        kaydir.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        VBox.setVgrow(kaydir, Priority.ALWAYS);
 
         HBox ust = new HBox(10, Ui.etiket("Satıştaki Etkinlikler", "kart-baslik"), Ui.bosluk(),
-                Ui.etiket("Çift tıklayarak da koltuk seçebilirsiniz", "ipucu"), sec);
+                Ui.etiket("Bir etkinliğe tıklayarak koltuğunuzu seçin", "ipucu"));
         ust.setAlignment(Pos.CENTER_LEFT);
-        return kart(ust, t);
+        return kart(ust, kaydir);
+    }
+
+    private VBox etkinlikKarti(Etkinlik e) {
+        final double gen = 220, yuk = 315;
+        javafx.scene.Node gorsel;
+        javafx.scene.image.Image img = AfisDeposu.gorsel(e.getPoster(), gen, yuk);
+        if (img != null) {
+            javafx.scene.image.ImageView iv = new javafx.scene.image.ImageView(img);
+            iv.setFitWidth(gen);
+            iv.setFitHeight(yuk);
+            iv.setPreserveRatio(false);
+            javafx.scene.shape.Rectangle kirp = new javafx.scene.shape.Rectangle(gen, yuk);
+            kirp.setArcWidth(16);
+            kirp.setArcHeight(16);
+            iv.setClip(kirp);
+            gorsel = iv;
+        } else {
+            Label yer = Ui.etiket(e.getTur(), "afis-yer-tutucu");
+            StackPane kutu = new StackPane(yer);
+            kutu.setPrefSize(gen, yuk);
+            kutu.setStyle("-fx-background-color: #E8EBF2; -fx-background-radius: 8;");
+            gorsel = kutu;
+        }
+
+        Label rozet = Ui.etiket(e.getTur(), "tur-rozet", "tur-" + e.getTur().toLowerCase(Locale.forLanguageTag("tr")));
+        Label ad = Ui.etiket(e.getName(), "kart-baslik");
+        ad.setStyle("-fx-font-size: 15px; -fx-text-fill: #0D0D0D;");
+        ad.setWrapText(true);
+        ad.setMaxWidth(gen);
+        Label tarih = Ui.etiket(e.getDate().format(TARIH), "ipucu");
+        Label mekan = Ui.etiket(VeriDeposu.mekanBul(e.getPlace()).map(Mekan::getName).orElse("-")
+                + " · " + e.getPlace().getName(), "ipucu");
+        mekan.setMaxWidth(gen);
+        int bos = e.getPlace().getKoltuks().size() - e.getDoluKoltukSayisi();
+        Label fiyat = Ui.etiket(Ui.tl(e.getPrice()), "toplam");
+        fiyat.setStyle("-fx-font-size: 17px;");
+        Label ek = Ui.etiket((e.getAge_limit() == 0 ? "Genel" : e.getAge_limit() + "+") + " · " + bos + " boş koltuk", "ipucu");
+        HBox altSatir = new HBox(8, fiyat, Ui.bosluk(), ek);
+        altSatir.setAlignment(Pos.CENTER_LEFT);
+        Button sec = Ui.dugme(bos > 0 ? "Koltuk Seç" : "Tükendi", "dugme-kirmizi");
+        sec.setMaxWidth(Double.MAX_VALUE);
+        sec.setDisable(bos <= 0);
+        sec.setOnAction(ev -> koltukSec(e));
+
+        VBox k = new VBox(8, gorsel, rozet, ad, tarih, mekan, altSatir, sec);
+        k.getStyleClass().add("kart");
+        k.setPrefWidth(gen + 30);
+        k.setMaxWidth(gen + 30);
+        k.setStyle("-fx-padding: 14;");
+        gorsel.setOnMouseClicked(ev -> { if (bos > 0) koltukSec(e); });
+        gorsel.setCursor(javafx.scene.Cursor.HAND);
+        return k;
     }
 
     private void koltukSec(Etkinlik e) {
@@ -126,18 +183,16 @@ public final class MusteriEkrani {
     }
 
     /**
-     * Sözleşme Bölüm 6: "Ödemeye geç" → EkranYoneticisi.goster("odeme") → SatisYoneticisi.satinAl(...).
-     * Bu sınıflar 3. Kişi'ye ait ve henüz yok; o yüzden koltuk doldurulmaz, bilet müşteriye eklenmez.
+     * Sözleşme Bölüm 6: "Ödemeye geç" → ödeme ekranı (3. Kişi) → SatisYoneticisi.satinAl(...).
+     * Koltuklar ancak ödeme başarılı olunca SatisYoneticisi tarafından doldurulur.
      */
     private void odemeyeGec() {
         if (Oturum.getSepet().isBos()) { Ui.durum(lblDurum, "Sepetiniz boş.", "hata"); return; }
-        Alert a = new Alert(Alert.AlertType.INFORMATION);
-        a.initOwner(pencere);
-        a.setTitle("Ödeme");
-        a.setHeaderText("Toplam: " + Ui.tl(Oturum.getSepet().toplamTutar()));
-        a.setContentText("Ödeme ekranı ve SatisYoneticisi 3. Kişi tarafından eklenecek.\n"
-                + "Sepetiniz hazır; ödeme modülü bağlandığında satın alma buradan tamamlanacak.");
-        a.showAndWait();
+        OdemeEkrani.ac(pencere, musteri, Oturum.getSepet()).ifPresentOrElse(f -> {
+            yenile();
+            Ui.durum(lblDurum, "Ödeme başarılı. Fatura no: " + f.getNo(), "basari");
+            FaturaEkrani.goster(pencere, f);
+        }, this::yenile);
     }
 
     // ================= BİLETLERİM =================
@@ -152,8 +207,56 @@ public final class MusteriEkrani {
         tblBiletler.getColumns().add(sutun("DURUM", b -> b.getDurum() == RezervasyonDurumu.AKTIF ? "Aktif" : "İade edildi", 100));
         tblBiletler.setPlaceholder(new Label("Henüz satın alınmış biletiniz yok."));
         VBox.setVgrow(tblBiletler, Priority.ALWAYS);
-        return kart(new HBox(10, Ui.etiket("Biletlerim", "kart-baslik"), Ui.bosluk(),
-                Ui.etiket("Kimlik: " + musteri.getTcMaskeli() + "  ·  " + musteri.getEposta(), "ipucu")), tblBiletler);
+
+        // 3. Kişi: iade düğmesi. Kurallar (sahiplik, 24 saat, çift iade) SatisYoneticisi'nde denetlenir.
+        Button iade = Ui.dugme("Seçili Bileti İade Et", "dugme-cerceve");
+        iade.disableProperty().bind(tblBiletler.getSelectionModel().selectedItemProperty().isNull());
+        iade.setOnAction(e -> iadeEt(tblBiletler.getSelectionModel().getSelectedItem()));
+        Button fatura = Ui.dugme("Faturayı Göster", "dugme-cerceve");
+        fatura.disableProperty().bind(tblBiletler.getSelectionModel().selectedItemProperty().isNull());
+        fatura.setOnAction(e -> satis.SatisYoneticisi.getInstance()
+                .faturaBul(tblBiletler.getSelectionModel().getSelectedItem())
+                .ifPresent(f -> FaturaEkrani.goster(pencere, f)));
+        Label ipucu = Ui.etiket("Etkinliğe 24 saatten fazla varken iade edebilirsiniz; ücret ödeme yönteminize geri yatar.", "ipucu");
+        ipucu.setWrapText(true);
+        ipucu.setMinWidth(0);
+        HBox.setHgrow(ipucu, Priority.ALWAYS);
+        fatura.setMinWidth(Region.USE_PREF_SIZE);
+        iade.setMinWidth(Region.USE_PREF_SIZE);
+        Button goster = Ui.dugme("Bileti Göster (QR)", "dugme-kirmizi");   // 3. Kişi: dijital bilet
+        goster.setMinWidth(Region.USE_PREF_SIZE);
+        goster.disableProperty().bind(tblBiletler.getSelectionModel().selectedItemProperty().isNull());
+        goster.setOnAction(e -> BiletEkrani.goster(pencere, tblBiletler.getSelectionModel().getSelectedItem()));
+        HBox alt = new HBox(10, ipucu, goster, fatura, iade);
+        alt.setAlignment(Pos.CENTER_LEFT);
+        chkIadeler.setOnAction(e -> yenile());
+        // İade edilen biletler soluk görünür (geçmiş kaydı olarak kalır).
+        tblBiletler.setRowFactory(tv -> new TableRow<>() {
+            @Override protected void updateItem(Bilet b, boolean bos) {
+                super.updateItem(b, bos);
+                setOpacity(!bos && b != null && b.getDurum() != RezervasyonDurumu.AKTIF ? 0.5 : 1);
+            }
+        });
+
+        return kart(new HBox(10, Ui.etiket("Biletlerim", "kart-baslik"), chkIadeler, Ui.bosluk(),
+                Ui.etiket("Kimlik: " + musteri.getTcMaskeli() + "  ·  " + musteri.getEposta(), "ipucu")), tblBiletler, alt);
+    }
+
+    private void iadeEt(Bilet b) {
+        if (b.getDurum() != RezervasyonDurumu.AKTIF) { Ui.durum(lblDurum, "Bu bilet zaten iade edilmiş.", "hata"); return; }
+        Alert onay = new Alert(Alert.AlertType.CONFIRMATION,
+                b.getEtkinlik().getName() + " · " + b.getKoltuk().getKod() + " biletini iade etmek istiyor musunuz?",
+                ButtonType.YES, ButtonType.NO);
+        onay.initOwner(pencere);
+        onay.setHeaderText("Bilet iadesi");
+        if (onay.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+        try {
+            java.math.BigDecimal tutar = satis.SatisYoneticisi.getInstance().iadeEt(musteri, b);
+            Ui.durum(lblDurum, "İade tamamlandı: " + Ui.tl(tutar) + " ödeme yönteminize geri yatırıldı.", "basari");
+        } catch (exception.BiletSistemiException | SecurityException ex) {
+            Ui.durum(lblDurum, ex.getMessage(), "hata");
+        }
+        yenile();
     }
 
     // ================= Ortak =================
@@ -163,7 +266,13 @@ public final class MusteriEkrani {
         tblSepet.setItems(FXCollections.observableArrayList(s.getBiletler()));
         lblToplam.setText(Ui.tl(s.toplamTutar()));
         tabSepet.setText("Sepetim (" + s.getBiletler().size() + ")");
-        tblBiletler.setItems(FXCollections.observableArrayList(musteri.getBiletler()));
+        // 3. Kişi: iade edilenler varsayılan olarak gizli; refresh() ile durum sütunu da güncellenir
+        // (aynı Bilet nesneleri tekrar verildiğinde tablo hücreleri kendini yenilemiyordu).
+        tblBiletler.setItems(FXCollections.observableArrayList(musteri.getBiletler().stream()
+                .filter(b -> chkIadeler.isSelected() || b.getDurum() == RezervasyonDurumu.AKTIF).toList()));
+        tblBiletler.refresh();
+        tblSepet.refresh();
+        galeriDoldur();
     }
 
     static String kategoriAdi(BiletKategorisi k) {

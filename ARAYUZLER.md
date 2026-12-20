@@ -9,11 +9,11 @@ ekran kodu) tamamen sınıfın sahibine aittir.
 |---|---|---|
 | 1. Kişi — ____________ | Etkinlik Kataloğu ve Kontrol Paneli | `model` (etkinlik/mekan/koltuk), `com.biletix.biletix` (yönetici ekranları) |
 | 2. Kişi — ____________ | Kullanıcı ve Bilet Sistemi | `com.biletapp.model` (kullanıcı/bilet) |
-| 3. Kişi — ____________ | Ödeme, Raporlar ve Entegrasyon | `odeme`, `satis`, `rapor`, `veri`, `guvenlik`, `exception`, `ui` |
+| 3. Kişi — ____________ | Ödeme, Raporlar ve Entegrasyon | `odeme`, `satis`, `rapor`, `kayit`, `guvenlik`, `exception`, `com.biletix.biletix` (ödeme/fatura/rapor ekranları) |
 
 ## 0. Teknoloji
 
-- **Java 21**, **JavaFX 21** (Swing kullanılmaz), Maven.
+- **Java 27 (JDK 27)**, **JavaFX 21** (Swing kullanılmaz), Maven. Ek kütüphane: ZXing (QR kod).
 - Çalıştırma: `./mvnw javafx:run` (Windows: `mvnw.cmd javafx:run`). Açılış sınıfı
   `com.biletix.biletix.HelloApplication`, ilk ekran Yönetici Paneli (`AdminPaneli.fxml`).
 - Proje tek bir Java modülüdür (`module com.biletix.biletix`, bkz. `src/main/java/module-info.java`).
@@ -191,71 +191,91 @@ public class Sepet {
 
 ---
 
-## 4. 3. Kişi'nin sağladıkları — Ödeme, Satış, Rapor, Kayıt
+## 4. 3. Kişi'nin sağladıkları — Ödeme, Satış, Rapor, Kayıt, Güvenlik
 
 ```java
-package com.biletapp.odeme;
+package odeme;
 
-public interface Odeme {
+public interface Odeme extends Serializable {
     void ode(BigDecimal tutar) throws OdemeBasarisizException;
-    String getYontemAdi();                    // "Kredi Kartı", "Havale", "Dijital Cüzdan"
+    void iadeEt(BigDecimal tutar);
+    String getYontemAdi();                    // "Kredi Kartı", "Havale/EFT", "Dijital Cüzdan"
+    String getMaskeliBilgi();                 // "**** **** **** 4242 (Ad Soyad)"
 }
 // Uygulamalar: KrediKartiOdeme, HavaleOdeme, DijitalCuzdanOdeme
+// Kart no / CVV kurucuda doğrulanır (Luhn, SKT), ALAN OLARAK SAKLANMAZ; sadece son 4 hane kalır.
+// CuzdanServisi: müşteri id → bakiye (demo: 1000 TL başlangıç)
 ```
 
 ```java
-package com.biletapp.satis;
+package satis;
 
-public class SatisYoneticisi {               // Singleton
+public final class SatisYoneticisi {          // Singleton — koltuk/bilet durumunu değiştiren TEK sınıf
     public static SatisYoneticisi getInstance();
+    public Fatura satinAl(Musteri m, Sepet s, Odeme o) throws BiletSistemiException;
+    public Fatura satinAl(Musteri m, Sepet s, Odeme o, String kuponKodu) throws BiletSistemiException;
+    //   alt türler: KoltukDoluException, GecersizKuponException, OdemeBasarisizException
+    public BigDecimal iadeEt(Musteri m, Bilet b) throws BiletSistemiException;   // iade edilen tutar
+    //   IadeReddedildiException: başkasının bileti / zaten iade / etkinliğe < 24 saat
+    public List<Fatura> getFaturalar();
+    public Optional<Fatura> faturaBul(Bilet b);
+}
 
-    public Fatura satinAl(Musteri m, Sepet s, Odeme o)
-            throws KoltukDoluException, OdemeBasarisizException;
-
-    public Fatura satinAl(Musteri m, Sepet s, Odeme o, String kuponKodu)
-            throws KoltukDoluException, GecersizKuponException, OdemeBasarisizException;
-
-    public void iadeEt(Musteri m, Bilet b) throws BiletSistemiException;
+public final class KuponServisi {             // OGRENCI10, YILBASI25, HOSGELDIN50
+    public static IndirimKuponu dogrula(String kod, Musteri m) throws GecersizKuponException;
 }
 ```
 
 ```java
-package com.biletapp.rapor;
+package rapor;
 
-public class RaporServisi {
-    public BigDecimal toplamGelir();
-    public BigDecimal gelir(Etkinlik e);
-    public int satilanBiletSayisi(Etkinlik e);
-    public double dolulukOrani(Etkinlik e);   // 0.0 – 1.0
+public final class RaporServisi {             // yetki: sadece ADMIN / ORGANIZATOR (SecurityException)
+    public static Ozet ozet(Kullanici isteyen);
+    public static List<EtkinlikRaporu> etkinlikRaporlari(Kullanici isteyen);
+    public static Map<String, BigDecimal> turBazindaGelir(Kullanici isteyen);
+    public static double doluluk(Etkinlik e);  // 0.0 – 1.0
 }
 ```
 
 ```java
-package com.biletapp.veri;
+package kayit;
 
-public class VeriDeposu {                    // Singleton
-    public static VeriDeposu getInstance();
-    public void kaydet();                     // tüm veriyi dosyaya yazar
-    public void yukle();                      // uygulama açılışında çağrılır
+public final class KayitServisi {             // ~/.biletix/veri.bin (HMAC-SHA256 imzalı)
+    public static Sonuc yukle();              // ILK_ACILIS, YUKLENDI, BUTUNLUK_HATASI, OKUNAMADI
+    public static void kaydet() throws IOException;
+    public static void baslat();              // satış/iade sonrası otomatik kayıt
 }
+// 1. Kişi'nin com.biletix.biletix.VeriDeposu'su (bellekteki listeler) aynen kalır;
+// dosyaya yazma işi KayitServisi'nde (Bölüm 7'deki ad çakışması böyle çözüldü).
 ```
 
 ```java
-package com.biletapp.ui;
+package guvenlik;
 
-public class EkranYoneticisi {               // ekranlar arası geçiş
-    public static void goster(String ekranAdi);
-    public static Kullanici getOturumdakiKullanici();
+public final class GirisKorumasi {            // 3 hatalı girişte artan süreli geçici kilit (30 sn → 2 dk → 10 dk)
+    public static Optional<Duration> kalanKilit(String kullaniciAdi);
+    public static Optional<Duration> hataliGiris(String kullaniciAdi);
+    public static void basariliGiris(String kullaniciAdi);
 }
+
+public final class GuvenlikLogu {             // ~/.biletix/guvenlik.log, SHA-256 hash zinciri
+    public static void kaydet(Olay olay, String kim, String detay);
+    public static int dogrula();              // -1 sağlam, aksi halde değiştirilen satır no
+}
+// SifreHasher: 2. Kişi'nin yazdığı sürüm (PBKDF2, 210.000 tekrar) aynen kullanılıyor.
 ```
 
-### Exception'lar (`com.biletapp.exception`)
+Ekranlar (`com.biletix.biletix`): `OdemeEkrani`, `FaturaEkrani`, `RaporEkrani`.
+Oturum için ayrı bir `EkranYoneticisi` yazılmadı; 2. Kişi'nin `Oturum` sınıfı kullanılıyor.
+
+### Exception'lar (`exception`)
 
 ```java
-public class BiletSistemiException extends Exception        // temel sınıf
+public class BiletSistemiException   extends Exception        // temel sınıf
 public class KoltukDoluException     extends BiletSistemiException
 public class GecersizKuponException  extends BiletSistemiException
 public class OdemeBasarisizException extends BiletSistemiException
+public class IadeReddedildiException extends BiletSistemiException
 ```
 
 Ekranlarda bu exception'lar yakalanır ve kullanıcıya yalnızca `getMessage()`
@@ -286,14 +306,14 @@ gösterilir; stack trace ekrana basılmaz.
 
 ```
 [2. Kişi] Koltuk seçimi → new VIPBilet(etkinlik, koltuk) → sepet.biletEkle(bilet)
-[2. Kişi] "Ödemeye geç" → EkranYoneticisi.goster("odeme")
+[2. Kişi] "Ödemeye geç" → OdemeEkrani.ac(...)
 [3. Kişi] SatisYoneticisi.satinAl(musteri, sepet, odeme, kupon)
              1) Yetki kontrolü
              2) Sepetteki tüm koltuklar boş mu?   → etkinlik.isDolu(koltuk); doluysa KoltukDoluException
              3) Kupon geçerli mi?                   → değilse GecersizKuponException
              4) odeme.ode(tutar)                    → başarısızsa OdemeBasarisizException
              5) etkinlik.doldur(koltuk.getKod()), musteri.biletEkle(bilet)
-             6) Fatura oluştur, logla, VeriDeposu.kaydet()
+             6) Fatura oluştur, güvenlik loguna yaz, KayitServisi.kaydet()
 [3. Kişi] Fatura ekranı → Raporlar sekmesinde satış görünür
 ```
 
@@ -301,9 +321,8 @@ gösterilir; stack trace ekrana basılmaz.
 
 ## 7. Açık konular (grubun kararı gerekiyor)
 
-- **Kaydetme:** Model sınıfları `Serializable`; dosyaya yazma henüz yok, veriler bellekte
-  (`com.biletix.biletix.VeriDeposu`). Bu sınıf 3. Kişi'nin `VeriDeposu`'su ile aynı adı
-  taşıyor; paketleri farklı olsa da biri yeniden adlandırılabilir.
+- ~~**Kaydetme**~~ → çözüldü: dosyaya yazma `kayit.KayitServisi`'nde; `VeriDeposu` adı 1. Kişi'de kaldı.
+- ~~**Java sürümü**~~ → çözüldü: herkes JDK 27 kullanır (`pom.xml` ile uyumlu).
 
 ## 8. Değişiklik süreci
 

@@ -72,11 +72,23 @@ public final class GirisEkrani {
 
         btnGiris.setOnAction(e -> {
             char[] sifre = sifreOku(txtSifre);
-            Optional<Kullanici> k = KullaniciDeposu.getInstance().girisYap(txtKullanici.getText(), sifre);
-            if (k.isEmpty()) {
-                Ui.durum(lblDurum, "Kullanıcı adı veya şifre hatalı.", "hata");
+            String kAdi = txtKullanici.getText();
+            // 3. Kişi: kaba kuvvet koruması — kilitliyken şifre hiç denenmez.
+            Optional<java.time.Duration> kilit = guvenlik.GirisKorumasi.kalanKilit(kAdi);
+            if (kilit.isPresent()) {
+                guvenlik.SifreHasher.temizle(sifre);
+                geriSay(kAdi, btnGiris);
                 return;
             }
+            Optional<Kullanici> k = KullaniciDeposu.getInstance().girisYap(kAdi, sifre);
+            if (k.isEmpty()) {
+                Optional<java.time.Duration> yeniKilit = guvenlik.GirisKorumasi.hataliGiris(kAdi);
+                if (yeniKilit.isPresent()) geriSay(kAdi, btnGiris);
+                else Ui.durum(lblDurum, "Kullanıcı adı veya şifre hatalı. Kalan deneme: "
+                        + guvenlik.GirisKorumasi.kalanDeneme(kAdi), "hata");
+                return;
+            }
+            guvenlik.GirisKorumasi.basariliGiris(kAdi);
             Oturum.ac(k.get());
             yonlendir();
         });
@@ -86,6 +98,28 @@ public final class GirisEkrani {
                 Ui.etiket("ŞİFRE", "alan-etiketi"), txtSifre, new Region(), btnGiris);
         v.setPadding(new Insets(22));
         return v;
+    }
+
+    private javafx.animation.Timeline sayac;
+
+    /** 3. Kişi: kilit süresini saniye saniye geri sayar; kullanıcı her saniye kalan süreyi görür. */
+    private void geriSay(String kAdi, Button btnGiris) {
+        if (sayac != null) sayac.stop();
+        Runnable guncelle = () -> {
+            Optional<java.time.Duration> k = guvenlik.GirisKorumasi.kilitDurumu(kAdi);
+            if (k.isPresent()) {
+                long s = k.get().toSeconds() + 1;
+                Ui.durum(lblDurum, "Çok fazla hatalı deneme. Güvenliğiniz için giriş kilitlendi: "
+                        + String.format("%d:%02d", s / 60, s % 60) + " sonra tekrar deneyin.", "hata");
+            } else {
+                Ui.durum(lblDurum, "Kilit kalktı, tekrar deneyebilirsiniz.", null);
+                sayac.stop();
+            }
+        };
+        sayac = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), e -> guncelle.run()));
+        sayac.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        guncelle.run();
+        sayac.play();
     }
 
     /** Rolüne göre ekran: Admin/Organizatör → Yönetici Paneli (1. Kişi), Müşteri → Müşteri ekranı. */
@@ -117,7 +151,10 @@ public final class GirisEkrani {
         Label kim = Ui.etiket(k.getAdSoyad() + " · " + k.getRol(), "baslik-alt");
         Button cikis = Ui.dugme("Çıkış", "dugme-cerceve");
         cikis.setOnAction(e -> { Oturum.kapat(); goster(pencere); });
-        baslik.getChildren().addAll(new Separator(javafx.geometry.Orientation.VERTICAL), kim, cikis);
+        // 3. Kişi: Raporlar penceresi (yetki kontrolü RaporServisi'nde de yapılır).
+        Button raporlar = Ui.dugme("📊  Raporlar & Yönetim", "dugme-kirmizi");
+        raporlar.setOnAction(e -> RaporEkrani.ac(pencere));
+        baslik.getChildren().addAll(raporlar, new Separator(javafx.geometry.Orientation.VERTICAL), kim, cikis);
     }
 
     // ================= KAYIT =================
@@ -150,6 +187,14 @@ public final class GirisEkrani {
         int satir = 0;
         satir = ikili(g, satir, "AD", ad, s -> Dogrulayici.isim(s, "Ad"), "SOYAD", soyad, s -> Dogrulayici.isim(s, "Soyad"));
         satir = tekli(g, satir, "TC KİMLİK NO", tc, Dogrulayici::tcKimlikNo);
+        // 3. Kişi: yaş sınırlı etkinlikler için doğum tarihi
+        DatePicker dogum = Ui.tarihSecici(null);
+        dogum.setMaxWidth(Double.MAX_VALUE);
+        dogum.getStyleClass().add("giris");
+        g.add(Ui.etiket("DOĞUM TARİHİ", "alan-etiketi"), 0, satir++, 2, 1);
+        g.add(dogum, 0, satir++, 2, 1);
+        Label bosluk = Ui.etiket(" ", "ipucu");   // diğer alanlardaki hata satırı kadar boşluk
+        g.add(bosluk, 0, satir++, 2, 1);
         satir = tekli(g, satir, "CEP TELEFONU", tel, Dogrulayici::telefon);
         satir = tekli(g, satir, "E-POSTA", eposta, Dogrulayici::eposta);
         satir = tekli(g, satir, "KULLANICI ADI", kAdi, Dogrulayici::kullaniciAdi);
@@ -171,12 +216,16 @@ public final class GirisEkrani {
                 return;
             }
             try {
+                satis.YasKontrolu.dogrula(dogum.getValue());   // 3. Kişi
                 Musteri m = KullaniciDeposu.getInstance().musteriKaydet(kAdi.getText(), s1, s2,
                         ad.getText(), soyad.getText(), tc.getText(), tel.getText(), eposta.getText());
+                satis.YasKontrolu.kaydet(m.getId(), dogum.getValue());
                 Ui.durum(lblDurum, "Kayıt başarılı. Hoş geldiniz, " + m.getAdSoyad() + "!", "basari");
                 Oturum.ac(m);
                 MusteriEkrani.goster(pencere);
             } catch (IllegalArgumentException ex) {
+                java.util.Arrays.fill(s1, '\0');
+                java.util.Arrays.fill(s2, '\0');
                 Ui.durum(lblDurum, ex.getMessage(), "hata");
             }
         });

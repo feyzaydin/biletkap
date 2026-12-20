@@ -69,6 +69,21 @@ final class Ui {
         return kok;
     }
 
+    /** 3. Kişi: tarih seçicileri bilgisayarın dilinden bağımsız olarak gg.aa.yyyy gösterir. */
+    static javafx.scene.control.DatePicker tarihSecici(java.time.LocalDate deger) {
+        javafx.scene.control.DatePicker dp = new javafx.scene.control.DatePicker(deger);
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+        dp.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(java.time.LocalDate d) { return d == null ? "" : d.format(f); }
+            @Override public java.time.LocalDate fromString(String s) {
+                try { return s == null || s.isBlank() ? null : java.time.LocalDate.parse(s.strip(), f); }
+                catch (java.time.format.DateTimeParseException e) { return null; }
+            }
+        });
+        dp.setPromptText("gg.aa.yyyy");
+        return dp;
+    }
+
     static void durum(Label l, String mesaj, String sinif) {
         l.setText(mesaj);
         l.getStyleClass().removeAll("basari", "hata");
