@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Etkinlik Formu – Biletix. Renkler ve stiller: tema.css -->
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.biletix.biletix.EtkinlikFormuController"
+            stylesheets="@tema.css"
+            prefHeight="760.0" prefWidth="1040.0">
+
+    <!-- ===== ÜST BAŞLIK ===== -->
+    <top>
+        <VBox>
+            <HBox alignment="CENTER_LEFT" styleClass="baslik-cubugu">
+                <Label text="biletix" styleClass="logo"/>
+                <Label text="●" styleClass="logo-nokta"/>
+                <Label text="Etkinlik Yönetimi" styleClass="baslik-alt"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblRozet" text="Yeni Etkinlik" styleClass="rozet"/>
+            </HBox>
+            <Region styleClass="serit"/>
+
+            <!-- Tür seçimi -->
+            <HBox alignment="CENTER_LEFT" styleClass="tur-cubugu">
+                <Label text="ETKİNLİK TÜRÜ" styleClass="alan-etiketi">
+                    <HBox.margin><Insets right="8.0"/></HBox.margin>
+                </Label>
+                <ToggleButton fx:id="tglKonser" text="Konser" selected="true" styleClass="tur-dugmesi">
+                    <toggleGroup><ToggleGroup fx:id="grpTur"/></toggleGroup>
+                </ToggleButton>
+                <ToggleButton fx:id="tglTiyatro" text="Tiyatro" toggleGroup="$grpTur" styleClass="tur-dugmesi"/>
+                <ToggleButton fx:id="tglStandUp" text="Stand-up" toggleGroup="$grpTur" styleClass="tur-dugmesi"/>
+                <ToggleButton fx:id="tglFestival" text="Festival" toggleGroup="$grpTur" styleClass="tur-dugmesi"/>
+            </HBox>
+        </VBox>
+    </top>
+
+    <!-- ===== İÇERİK ===== -->
+    <center>
+        <ScrollPane fitToWidth="true" styleClass="sayfa">
+            <HBox spacing="20.0">
+                <padding><Insets bottom="20.0" left="24.0" right="24.0" top="20.0"/></padding>
+
+                <!-- ===== Sol kart: Etkinlik bilgileri ===== -->
+                <VBox spacing="12.0" HBox.hgrow="ALWAYS" prefWidth="480.0" styleClass="kart">
+                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                        <Region styleClass="isaret,isaret-lacivert"/>
+                        <Label text="Etkinlik Bilgileri" styleClass="kart-baslik"/>
+                    </HBox>
+                    <Separator/>
+
+                    <Label text="ETKİNLİK ADI" styleClass="alan-etiketi"/>
+                    <TextField fx:id="txtAd" promptText="Örn. Yaz Akşamı Konseri" styleClass="giris"/>
+
+                    <Label text="AÇIKLAMA" styleClass="alan-etiketi"/>
+                    <TextArea fx:id="txtAciklama" prefRowCount="4" wrapText="true" promptText="Etkinlik hakkında kısa bilgi"
+                              styleClass="giris"/>
+
+                    <GridPane hgap="12.0" vgap="6.0">
+                        <columnConstraints>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                        </columnConstraints>
+
+                        <Label text="TARİH" styleClass="alan-etiketi" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                        <Label text="SAAT" styleClass="alan-etiketi" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                        <DatePicker fx:id="dpTarih" maxWidth="Infinity" promptText="gg.aa.yyyy"
+                                    GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                        <ComboBox fx:id="cmbSaat" editable="true" maxWidth="Infinity" promptText="20:30" styleClass="giris"
+                                  GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+                        <Label text="BİLET FİYATI (₺)" styleClass="alan-etiketi" GridPane.columnIndex="0" GridPane.rowIndex="2">
+                            <GridPane.margin><Insets top="8.0"/></GridPane.margin>
+                        </Label>
+                        <Label text="YAŞ SINIRI" styleClass="alan-etiketi,vurgulu" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                            <GridPane.margin><Insets top="8.0"/></GridPane.margin>
+                        </Label>
+                        <TextField fx:id="txtFiyat" promptText="0,00" styleClass="giris"
+                                   GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                        <ComboBox fx:id="cmbYas" maxWidth="Infinity" promptText="Yaş sınırı seçin" styleClass="giris"
+                                  GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+                    </GridPane>
+
+                    <!-- Mekan seçimi -->
+                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                        <VBox.margin><Insets top="10.0"/></VBox.margin>
+                        <Region styleClass="isaret,isaret-siyah"/>
+                        <Label text="Mekan" styleClass="kart-baslik"/>
+                    </HBox>
+                    <Separator/>
+
+                    <GridPane hgap="12.0" vgap="6.0">
+                        <columnConstraints>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                        </columnConstraints>
+                        <Label text="MEKAN" styleClass="alan-etiketi" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                        <Label text="SALON" styleClass="alan-etiketi" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                        <ComboBox fx:id="cmbMekan" maxWidth="Infinity" promptText="Mekan seçin" styleClass="giris"
+                                  GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                        <ComboBox fx:id="cmbSalon" maxWidth="Infinity" promptText="Salon seçin" disable="true" styleClass="giris"
+                                  GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                    </GridPane>
+                    <Label fx:id="lblMekanBilgi" text="Mekan ve salon seçildiğinde kapasite burada görünür." wrapText="true"
+                           maxWidth="Infinity" styleClass="bilgi-kutusu"/>
+
+                    <!-- Afiş -->
+                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                        <VBox.margin><Insets top="10.0"/></VBox.margin>
+                        <Region styleClass="isaret,isaret-kirmizi"/>
+                        <Label text="Afiş" styleClass="kart-baslik"/>
+                    </HBox>
+                    <Separator/>
+
+                    <HBox spacing="16.0">
+                        <!-- Önizleme: dosya buraya sürüklenip bırakılabilir ya da tıklanarak seçilebilir -->
+                        <StackPane fx:id="pnlAfis" onMouseClicked="#afisSec" styleClass="afis-kutusu"
+                                   minWidth="150.0" prefWidth="150.0" maxWidth="150.0"
+                                   minHeight="212.0" prefHeight="212.0" maxHeight="212.0">
+                            <Label fx:id="lblAfisYerTutucu" text="Afişi buraya&#10;sürükleyin&#10;ya da tıklayın"
+                                   textAlignment="CENTER" wrapText="true" styleClass="afis-yer-tutucu"/>
+                            <ImageView fx:id="imgAfis" fitWidth="146.0" fitHeight="208.0" preserveRatio="true" smooth="true"/>
+                        </StackPane>
+                        <VBox spacing="8.0" HBox.hgrow="ALWAYS">
+                            <Label text="AFİŞ GÖRSELİ" styleClass="alan-etiketi,vurgulu"/>
+                            <Button onAction="#afisSec" text="Dosya Seç…" maxWidth="Infinity"
+                                    styleClass="dugme,dugme-kucuk,dugme-lacivert"/>
+                            <Button fx:id="btnAfisKaldir" onAction="#afisKaldir" text="Afişi Kaldır" maxWidth="Infinity"
+                                    disable="true" styleClass="dugme,dugme-kucuk,dugme-cerceve"/>
+                            <Label fx:id="lblAfisDosya" text="Afiş seçilmedi" wrapText="true" styleClass="afis-dosya"/>
+                            <Label text="PNG veya JPG · en fazla 5 MB&#10;Önerilen: dikey, 2:3 oranında (ör. 800×1200)"
+                                   wrapText="true" styleClass="ipucu"/>
+                        </VBox>
+                    </HBox>
+                </VBox>
+
+                <!-- ===== Sağ kart: Sanatçı ===== -->
+                <VBox spacing="12.0" HBox.hgrow="ALWAYS" prefWidth="460.0" styleClass="kart">
+                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                        <Region styleClass="isaret,isaret-kirmizi"/>
+                        <Label fx:id="lblSanatciBaslik" text="Sanatçı" styleClass="kart-baslik"/>
+                    </HBox>
+                    <Separator/>
+
+                    <!-- Konser / Stand-up: tek sanatçı -->
+                    <VBox fx:id="pnlTekSanatci" spacing="10.0">
+                        <Label fx:id="lblTekSanatci" text="SANATÇI" styleClass="alan-etiketi"/>
+                        <ComboBox fx:id="cmbSanatci" editable="true" maxWidth="Infinity"
+                                  promptText="Listeden seçin ya da Ad Soyad yazın" styleClass="giris"/>
+                        <Button fx:id="btnYeniSanatciTek" onAction="#yeniSanatciTek" text="+  Listede yok mu? Yeni sanatçı oluştur" maxWidth="Infinity"
+                                styleClass="dugme,dugme-kucuk,dugme-cerceve"/>
+                        <VBox styleClass="sanatci-karti">
+                            <Label fx:id="lblSanatciAd" text="Sanatçı seçilmedi" styleClass="sanatci-ad"/>
+                            <Label fx:id="lblSanatciTur" text="—" styleClass="sanatci-tur"/>
+                            <Label fx:id="lblSanatciBio" text="Listeden seçin ya da listede olmayan birinin adını soyadını yazın."
+                                   wrapText="true" styleClass="sanatci-bio"/>
+                        </VBox>
+                    </VBox>
+
+                    <!-- Tiyatro / Festival: birden fazla sanatçı -->
+                    <VBox fx:id="pnlCokluSanatci" spacing="10.0" visible="false" managed="false" VBox.vgrow="ALWAYS">
+                        <Label fx:id="lblCokluSanatci" text="SANATÇILAR" styleClass="alan-etiketi"/>
+                        <HBox spacing="8.0">
+                            <ComboBox fx:id="cmbCokluSanatci" editable="true" maxWidth="Infinity"
+                                      promptText="Listeden seçin ya da Ad Soyad yazın" HBox.hgrow="ALWAYS" styleClass="giris"/>
+                            <Button fx:id="btnSanatciEkle" onAction="#sanatciEkle" text="+ Ekle" prefWidth="90.0"
+                                    styleClass="dugme,dugme-kucuk,dugme-lacivert"/>
+                        </HBox>
+                        <Button fx:id="btnYeniSanatciCoklu" onAction="#yeniSanatciCoklu" text="+  Listede yok mu? Yeni sanatçı oluştur" maxWidth="Infinity"
+                                styleClass="dugme,dugme-kucuk,dugme-cerceve"/>
+                        <ListView fx:id="lstSanatcilar" prefHeight="130.0" VBox.vgrow="ALWAYS" styleClass="liste"/>
+                        <Label fx:id="lblSanatciSayisi" text="Henüz kimse eklenmedi" styleClass="ipucu"/>
+                    </VBox>
+
+                    <!-- Yalnızca Festival: süre ve sponsorlar -->
+                    <VBox fx:id="pnlFestival" spacing="10.0" visible="false" managed="false">
+                        <Label text="FESTİVAL SÜRESİ (GÜN)" styleClass="alan-etiketi">
+                            <VBox.margin><Insets top="6.0"/></VBox.margin>
+                        </Label>
+                        <Spinner fx:id="spnSure" editable="true" maxWidth="Infinity" min="1" max="30" initialValue="3"/>
+
+                        <Label text="SPONSORLAR" styleClass="alan-etiketi,vurgulu">
+                            <VBox.margin><Insets top="6.0"/></VBox.margin>
+                        </Label>
+                        <HBox spacing="8.0">
+                            <TextField fx:id="txtSponsor" promptText="Sponsor adı" HBox.hgrow="ALWAYS" styleClass="giris"/>
+                            <Button fx:id="btnSponsorEkle" onAction="#sponsorEkle" text="+ Ekle" prefWidth="90.0"
+                                    styleClass="dugme,dugme-kucuk,dugme-kirmizi"/>
+                        </HBox>
+                        <ListView fx:id="lstSponsorlar" prefHeight="90.0" styleClass="liste"/>
+                    </VBox>
+
+                </VBox>
+            </HBox>
+        </ScrollPane>
+    </center>
+
+    <!-- ===== ALT ÇUBUK ===== -->
+    <bottom>
+        <HBox alignment="CENTER_RIGHT" styleClass="alt-cubuk">
+            <Label fx:id="lblDurum" text="Tüm alanları doldurup kaydedin." styleClass="durum"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnIptal" onAction="#iptal" text="İptal" prefWidth="110.0"
+                    styleClass="dugme,dugme-cerceve"/>
+            <Button fx:id="btnKaydet" onAction="#kaydet" text="Etkinliği Kaydet" prefWidth="160.0" defaultButton="true"
+                    styleClass="dugme,dugme-kirmizi"/>
+        </HBox>
+    </bottom>
+</BorderPane>

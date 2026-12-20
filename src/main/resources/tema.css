@@ -1,0 +1,453 @@
+/*
+ * Biletix teması – tüm formların renkleri ve stilleri burada.
+ * Palet: Siyah · Lacivert · Kırmızı · Beyaz
+ * Bir rengi değiştirmek için yalnızca .root içindeki değeri değiştirin.
+ * (Java tarafında aynı değerler arayuz/Tema.java içinde de tutulur.)
+ */
+
+/* ================= PALET ================= */
+.root {
+    -siyah:     #0D0D0D;
+    -lacivert:  #1B2A5E;
+    -kirmizi:   #E11D2E;
+    -beyaz:     #FFFFFF;
+    -zemin:     #F4F6FA;   /* sayfa arka planı, giriş alanları */
+    -gri:       #5A6478;   /* etiketler, bilgi yazıları */
+    -soluk:     #BFC8DA;   /* koyu zemin üstündeki ikincil yazı */
+    -cizgi:     #C9D2E3;   /* giriş alanı kenarlıkları */
+    -kenar:     #DDE3EE;   /* kart kenarlıkları */
+    -bilgi-zemin: #EEF1F8;
+    -secili:    #E2E7F3;   /* tabloda seçili satır */
+    -ipucu:     #8A93A6;
+
+    -fx-background-color: -zemin;
+    -fx-accent: -lacivert;               /* seçili liste satırları vb. */
+    -fx-focus-color: -lacivert;
+    -fx-faint-focus-color: transparent;
+}
+
+/* ================= ÜST BAŞLIK ================= */
+.baslik-cubugu {
+    -fx-background-color: -siyah;
+    -fx-padding: 18 28 18 28;
+    -fx-spacing: 14;
+}
+.logo {
+    -fx-text-fill: -beyaz;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+.logo-nokta {
+    -fx-text-fill: -kirmizi;
+    -fx-font-size: 18px;
+}
+.baslik-alt {
+    -fx-text-fill: -soluk;
+    -fx-font-size: 16px;
+}
+.rozet {
+    -fx-background-color: -lacivert;
+    -fx-background-radius: 14;
+    -fx-padding: 4 12 4 12;
+    -fx-text-fill: -beyaz;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.serit {
+    -fx-background-color: -kirmizi;
+    -fx-min-height: 4;
+    -fx-pref-height: 4;
+}
+
+/* ================= TÜR SEÇİMİ ================= */
+.tur-cubugu {
+    -fx-background-color: -beyaz;
+    -fx-border-color: -kenar;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 12 24 12 24;
+    -fx-spacing: 10;
+}
+.tur-dugmesi {
+    -fx-background-color: -beyaz;
+    -fx-background-radius: 18;
+    -fx-border-color: -cizgi;
+    -fx-border-radius: 18;
+    -fx-text-fill: -siyah;
+    -fx-font-weight: bold;
+    -fx-padding: 7 0 7 0;
+    -fx-pref-width: 120;
+    -fx-cursor: hand;
+}
+.tur-dugmesi:hover {
+    -fx-border-color: -lacivert;
+}
+.tur-dugmesi:selected {
+    -fx-background-color: -lacivert;
+    -fx-border-color: -lacivert;
+    -fx-text-fill: -beyaz;
+}
+
+/* ================= SAYFA VE KARTLAR ================= */
+.sayfa {
+    -fx-background-color: transparent;
+    -fx-background: -zemin;
+}
+.kart {
+    -fx-background-color: -beyaz;
+    -fx-background-radius: 10;
+    -fx-border-color: -kenar;
+    -fx-border-radius: 10;
+    -fx-effect: dropshadow(gaussian, rgba(13, 13, 13, 0.08), 12, 0, 0, 3);
+    -fx-padding: 18 22 20 22;
+}
+.kart-baslik {
+    -fx-text-fill: -siyah;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+
+/* Kart başlığının solundaki renkli çizgi */
+.isaret {
+    -fx-min-width: 4;
+    -fx-pref-width: 4;
+    -fx-max-width: 4;
+    -fx-pref-height: 18;
+}
+.isaret-lacivert { -fx-background-color: -lacivert; }
+.isaret-kirmizi  { -fx-background-color: -kirmizi; }
+.isaret-siyah    { -fx-background-color: -siyah; }
+
+/* ================= ETİKETLER VE GİRİŞ ALANLARI ================= */
+.alan-etiketi {
+    -fx-text-fill: -gri;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.alan-etiketi.vurgulu {
+    -fx-text-fill: -kirmizi;
+}
+
+.giris {
+    -fx-background-color: -zemin;
+    -fx-background-radius: 6;
+    -fx-border-color: -cizgi;
+    -fx-border-radius: 6;
+}
+.giris:focused {
+    -fx-border-color: -lacivert;
+}
+.text-field.giris {
+    -fx-padding: 8;
+}
+.text-area.giris {
+    -fx-control-inner-background: -zemin;
+}
+.text-area.giris .content {
+    -fx-background-color: -zemin;
+    -fx-background-radius: 6;
+}
+
+.liste {
+    -fx-background-color: -zemin;
+    -fx-background-radius: 6;
+    -fx-border-color: -cizgi;
+    -fx-border-radius: 6;
+}
+
+.bilgi-kutusu {
+    -fx-background-color: -bilgi-zemin;
+    -fx-background-radius: 6;
+    -fx-padding: 8 10 8 10;
+    -fx-text-fill: -gri;
+}
+.ipucu {
+    -fx-text-fill: -ipucu;
+    -fx-font-size: 11px;
+}
+
+/* ================= SANATÇI KARTI ================= */
+.sanatci-karti {
+    -fx-background-color: -siyah;
+    -fx-background-radius: 8;
+    -fx-padding: 14 16 14 16;
+    -fx-spacing: 4;
+}
+.sanatci-ad {
+    -fx-text-fill: -beyaz;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+.sanatci-tur {
+    -fx-text-fill: -kirmizi;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.sanatci-bio {
+    -fx-text-fill: -soluk;
+}
+
+/* ================= DÜĞMELER ================= */
+.dugme {
+    -fx-background-radius: 6;
+    -fx-padding: 9;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -beyaz;
+    -fx-cursor: hand;
+}
+.dugme-kucuk {
+    -fx-padding: 6;
+    -fx-font-size: 12px;
+}
+.dugme-lacivert       { -fx-background-color: -lacivert; }
+.dugme-lacivert:hover { -fx-background-color: derive(-lacivert, 20%); }
+.dugme-kirmizi        { -fx-background-color: -kirmizi; }
+.dugme-kirmizi:hover  { -fx-background-color: derive(-kirmizi, -15%); }
+.dugme-cerceve {
+    -fx-background-color: -beyaz;
+    -fx-border-color: -siyah;
+    -fx-border-radius: 6;
+    -fx-text-fill: -siyah;
+}
+.dugme-cerceve:hover  { -fx-background-color: -zemin; }
+
+/* ================= ALT ÇUBUK VE DURUM MESAJI ================= */
+.alt-cubuk {
+    -fx-background-color: -beyaz;
+    -fx-border-color: -kenar;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 14 24 14 24;
+    -fx-spacing: 12;
+}
+.durum         { -fx-text-fill: -gri; }
+.durum.basari  { -fx-text-fill: -lacivert; -fx-font-weight: bold; }
+.durum.hata    { -fx-text-fill: -kirmizi;  -fx-font-weight: bold; }
+
+/* ================= YÖNETİCİ PANELİ ================= */
+.arac-cubugu {
+    -fx-background-color: -beyaz;
+    -fx-border-color: -kenar;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 14 24 14 24;
+    -fx-spacing: 10;
+}
+.arama-kutusu {
+    -fx-background-color: -zemin;
+    -fx-background-radius: 20;
+    -fx-border-color: -cizgi;
+    -fx-border-radius: 20;
+    -fx-padding: 8 14 8 14;
+}
+.arama-kutusu:focused { -fx-border-color: -lacivert; }
+
+.sayac {
+    -fx-text-fill: -gri;
+    -fx-font-size: 12px;
+}
+.sayac-vurgu {
+    -fx-text-fill: -lacivert;
+    -fx-font-weight: bold;
+}
+
+/* Etkinlik tablosu */
+.tablo {
+    -fx-background-color: -beyaz;
+    -fx-background-radius: 10;
+    -fx-border-color: -kenar;
+    -fx-border-radius: 10;
+    -fx-padding: 4;
+    -fx-table-cell-border-color: transparent;
+}
+.tablo .column-header-background {
+    -fx-background-color: -beyaz;
+    -fx-background-radius: 10 10 0 0;
+}
+.tablo .column-header, .tablo .filler {
+    -fx-background-color: -beyaz;
+    -fx-border-color: transparent transparent -kenar transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 6 0 6 0;
+}
+.tablo .column-header .label {
+    -fx-text-fill: -gri;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-alignment: center-left;
+    -fx-padding: 0 0 0 8;
+}
+.tablo .table-row-cell {
+    -fx-background-color: -beyaz;
+    -fx-border-color: transparent transparent -kenar transparent;
+    -fx-cell-size: 46;
+    -fx-cursor: hand;
+}
+.tablo .table-row-cell:hover    { -fx-background-color: -bilgi-zemin; }
+.tablo .table-row-cell:filled:selected,
+.tablo .table-row-cell:filled:focused:selected,
+.tablo:focused .table-row-cell:filled:focused:selected {
+    -fx-background-color: -secili;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent transparent -kenar transparent;
+}
+.tablo .table-row-cell:filled:selected .table-cell {
+    -fx-border-color: transparent;
+    -fx-text-fill: -siyah;
+}
+.tablo .table-row-cell:filled:selected .hucre-kalin { -fx-text-fill: -lacivert; }
+.tablo .table-row-cell .table-cell {
+    -fx-text-fill: -siyah;
+    -fx-padding: 0 8 0 8;
+    -fx-alignment: center-left;
+}
+.tablo .table-row-cell.gecmis .table-cell { -fx-text-fill: -ipucu; }
+.tablo .placeholder .label { -fx-text-fill: -gri; -fx-font-size: 14px; }
+.hucre-kalin { -fx-font-weight: bold; }
+.hucre-ikincil { -fx-text-fill: -gri; -fx-font-size: 11px; }
+
+/* Tür rozetleri */
+.tur-rozet {
+    -fx-background-radius: 10;
+    -fx-padding: 3 10 3 10;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -beyaz;
+}
+.tur-konser   { -fx-background-color: -lacivert; }
+.tur-tiyatro  { -fx-background-color: -kirmizi; }
+.tur-standup  { -fx-background-color: -siyah; }
+.tur-festival {
+    -fx-background-color: -beyaz;
+    -fx-border-color: -lacivert;
+    -fx-border-radius: 10;
+    -fx-text-fill: -lacivert;
+}
+
+/* Satıra tıklayınca açılan menü */
+.context-menu {
+    -fx-background-color: -beyaz;
+    -fx-background-radius: 8;
+    -fx-border-color: -kenar;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, rgba(13, 13, 13, 0.18), 14, 0, 0, 4);
+}
+.context-menu .menu-item {
+    -fx-padding: 8 18 8 12;
+    -fx-background-radius: 6;
+}
+.context-menu .menu-item .label { -fx-text-fill: -siyah; -fx-font-size: 13px; }
+.context-menu .menu-item:focused { -fx-background-color: -bilgi-zemin; }
+.context-menu .menu-item:focused .label { -fx-text-fill: -lacivert; }
+.context-menu .menu-baslik .label { -fx-text-fill: -gri; -fx-font-size: 11px; -fx-font-weight: bold; }
+.context-menu .menu-sil .label,
+.context-menu .menu-sil:focused .label { -fx-text-fill: -kirmizi; -fx-font-weight: bold; }
+
+/* "Emin misiniz?" penceresi */
+.dialog-pane {
+    -fx-background-color: -beyaz;
+    -fx-padding: 0;
+}
+.dialog-pane > .header-panel {
+    -fx-background-color: -siyah;
+    -fx-border-color: transparent transparent -kirmizi transparent;
+    -fx-border-width: 0 0 4 0;
+    -fx-padding: 16 20 16 20;
+}
+.dialog-pane > .header-panel .label {
+    -fx-text-fill: -beyaz;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.dialog-pane > .content {
+    -fx-padding: 18 20 8 20;
+    -fx-text-fill: -siyah;
+}
+.dialog-pane > .button-bar > .container { -fx-padding: 10 20 16 20; }
+.uyari-isareti {
+    -fx-background-color: -kirmizi;
+    -fx-background-radius: 20;
+    -fx-min-width: 34; -fx-min-height: 34;
+    -fx-alignment: center;
+    -fx-text-fill: -beyaz;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+/* ================= KOLTUK PLANI ================= */
+.sahne {
+    -fx-background-color: -siyah;
+    -fx-background-radius: 0 0 40 40;
+    -fx-text-fill: -beyaz;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+    -fx-alignment: center;
+    -fx-padding: 8;
+}
+.koltuk {
+    -fx-min-width: 22; -fx-pref-width: 22; -fx-max-width: 22;
+    -fx-min-height: 22; -fx-pref-height: 22; -fx-max-height: 22;
+    -fx-background-color: -beyaz;
+    -fx-background-radius: 5 5 3 3;
+    -fx-border-color: -cizgi;
+    -fx-border-radius: 5 5 3 3;
+    -fx-font-size: 8px;
+    -fx-text-fill: -gri;
+    -fx-alignment: center;
+}
+.koltuk-vip  { -fx-border-color: -lacivert; -fx-border-width: 2; -fx-text-fill: -lacivert; }
+.koltuk-dolu { -fx-background-color: -kirmizi; -fx-border-color: -kirmizi; -fx-text-fill: -beyaz; }
+.koltuk-dolu.koltuk-vip { -fx-background-color: -lacivert; -fx-border-color: -lacivert; -fx-text-fill: -beyaz; }
+.sahne-arena { -fx-background-radius: 10; }
+.ayakta-alani {
+    -fx-background-color: -bilgi-zemin;
+    -fx-background-radius: 8;
+    -fx-border-color: -cizgi;
+    -fx-border-style: segments(6, 4);
+    -fx-border-radius: 8;
+    -fx-text-fill: -gri;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-alignment: bottom-center;
+    -fx-padding: 0 0 10 0;
+}
+.sira-etiketi {
+    -fx-text-fill: -gri;
+    -fx-font-weight: bold;
+    -fx-font-size: 11px;
+    -fx-min-width: 18;
+    -fx-alignment: center;
+}
+.istatistik {
+    -fx-background-color: -zemin;
+    -fx-background-radius: 8;
+    -fx-padding: 10 14 10 14;
+    -fx-spacing: 2;
+}
+.istatistik-deger { -fx-text-fill: -siyah; -fx-font-size: 20px; -fx-font-weight: bold; }
+.istatistik-deger.kirmizi { -fx-text-fill: -kirmizi; }
+.istatistik-deger.lacivert { -fx-text-fill: -lacivert; }
+.istatistik-ad { -fx-text-fill: -gri; -fx-font-size: 11px; -fx-font-weight: bold; }
+
+/* ================= AFİŞ ================= */
+.afis-kutusu {
+    -fx-background-color: -zemin;
+    -fx-background-radius: 6;
+    -fx-border-color: -cizgi;
+    -fx-border-style: segments(6, 4);
+    -fx-border-width: 1.5;
+    -fx-border-radius: 6;
+    -fx-cursor: hand;
+}
+.afis-kutusu:hover,
+.afis-kutusu.surukleniyor {
+    -fx-border-color: -lacivert;
+    -fx-background-color: -bilgi-zemin;
+}
+.afis-yer-tutucu {
+    -fx-text-fill: -ipucu;
+    -fx-font-size: 12px;
+}
+.afis-dosya {
+    -fx-text-fill: -siyah;
+    -fx-font-weight: bold;
+}

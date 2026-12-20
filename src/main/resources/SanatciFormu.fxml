@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Yeni Sanatçı penceresi – Biletix. Renkler ve stiller: tema.css -->
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.biletix.biletix.SanatciFormuController"
+            stylesheets="@tema.css"
+            prefWidth="520.0">
+
+    <!-- ===== ÜST BAŞLIK ===== -->
+    <top>
+        <VBox>
+            <HBox alignment="CENTER_LEFT" styleClass="baslik-cubugu">
+                <Label text="biletix" styleClass="logo"/>
+                <Label text="●" styleClass="logo-nokta"/>
+                <Label text="Yeni Sanatçı" styleClass="baslik-alt"/>
+            </HBox>
+            <Region styleClass="serit"/>
+        </VBox>
+    </top>
+
+    <!-- ===== İÇERİK ===== -->
+    <center>
+        <VBox spacing="12.0" styleClass="kart">
+            <BorderPane.margin><Insets bottom="20.0" left="20.0" right="20.0" top="20.0"/></BorderPane.margin>
+
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Region styleClass="isaret,isaret-kirmizi"/>
+                <Label text="Sanatçı Bilgileri" styleClass="kart-baslik"/>
+            </HBox>
+            <Separator/>
+
+            <GridPane hgap="12.0" vgap="6.0">
+                <columnConstraints>
+                    <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                    <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
+                </columnConstraints>
+                <Label text="AD" styleClass="alan-etiketi" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                <Label text="SOYAD" styleClass="alan-etiketi" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                <TextField fx:id="txtAd" promptText="Örn. Ayla" styleClass="giris"
+                           GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                <TextField fx:id="txtSoyad" promptText="Örn. Demir" styleClass="giris"
+                           GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+                <Label text="YAŞ" styleClass="alan-etiketi" GridPane.columnIndex="0" GridPane.rowIndex="2">
+                    <GridPane.margin><Insets top="8.0"/></GridPane.margin>
+                </Label>
+                <Label text="TÜR" styleClass="alan-etiketi,vurgulu" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                    <GridPane.margin><Insets top="8.0"/></GridPane.margin>
+                </Label>
+                <Spinner fx:id="spnYas" editable="true" maxWidth="Infinity" min="1" max="120" initialValue="25"
+                         GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                <ComboBox fx:id="cmbTur" maxWidth="Infinity" promptText="Tür seçin" styleClass="giris"
+                          GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+            </GridPane>
+
+            <Label text="BİYOGRAFİ" styleClass="alan-etiketi"/>
+            <TextArea fx:id="txtBiyografi" prefRowCount="5" wrapText="true"
+                      promptText="Sanatçı hakkında kısa bilgi" styleClass="giris"/>
+        </VBox>
+    </center>
+
+    <!-- ===== ALT ÇUBUK ===== -->
+    <bottom>
+        <HBox alignment="CENTER_RIGHT" styleClass="alt-cubuk">
+            <Label fx:id="lblDurum" text="Ad, soyad, yaş ve tür zorunludur." wrapText="true" styleClass="durum"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button onAction="#iptal" text="İptal" prefWidth="100.0" cancelButton="true"
+                    styleClass="dugme,dugme-cerceve"/>
+            <Button onAction="#kaydet" text="Sanatçıyı Kaydet" prefWidth="150.0" defaultButton="true"
+                    styleClass="dugme,dugme-kirmizi"/>
+        </HBox>
+    </bottom>
+</BorderPane>

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Yönetici Paneli – Biletix. Renkler ve stiller: tema.css -->
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.biletix.biletix.AdminPaneliController"
+            stylesheets="@tema.css"
+            prefHeight="780.0" prefWidth="1240.0">
+
+    <!-- ===== ÜST BAŞLIK ===== -->
+    <top>
+        <VBox>
+            <HBox alignment="CENTER_LEFT" styleClass="baslik-cubugu">
+                <Label text="biletix" styleClass="logo"/>
+                <Label text="●" styleClass="logo-nokta"/>
+                <Label text="Yönetici Paneli" styleClass="baslik-alt"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnYeniMekan" onAction="#yeniMekan" text="+  Yeni Mekan" prefWidth="150.0"
+                        styleClass="dugme,dugme-lacivert"/>
+                <Button fx:id="btnYeniEtkinlik" onAction="#yeniEtkinlik" text="+  Yeni Etkinlik" prefWidth="150.0"
+                        styleClass="dugme,dugme-kirmizi"/>
+            </HBox>
+            <Region styleClass="serit"/>
+
+            <!-- Arama ve filtreler -->
+            <HBox alignment="CENTER_LEFT" styleClass="arac-cubugu">
+                <TextField fx:id="txtAra" promptText="🔍  Etkinlik, sanatçı veya mekan ara…" prefWidth="320.0"
+                           HBox.hgrow="ALWAYS" styleClass="arama-kutusu"/>
+                <ComboBox fx:id="cmbTurFiltre" prefWidth="140.0" promptText="Tür" styleClass="giris"/>
+                <ComboBox fx:id="cmbSehirFiltre" prefWidth="140.0" promptText="Şehir" styleClass="giris"/>
+                <DatePicker fx:id="dpBaslangic" prefWidth="140.0" promptText="Başlangıç"/>
+                <Label text="–" styleClass="alan-etiketi"/>
+                <DatePicker fx:id="dpBitis" prefWidth="140.0" promptText="Bitiş"/>
+                <CheckBox fx:id="chkGecmis" text="Geçmişi göster" styleClass="sayac"/>
+                <Button onAction="#filtreleriTemizle" text="Temizle" styleClass="dugme,dugme-kucuk,dugme-cerceve"/>
+            </HBox>
+        </VBox>
+    </top>
+
+    <!-- ===== ETKİNLİK TABLOSU ===== -->
+    <center>
+        <VBox spacing="10.0">
+            <padding><Insets bottom="20.0" left="24.0" right="24.0" top="16.0"/></padding>
+
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Region styleClass="isaret,isaret-lacivert"/>
+                <Label text="Etkinlikler" styleClass="kart-baslik"/>
+                <Label fx:id="lblSayac" text="0 etkinlik" styleClass="sayac">
+                    <HBox.margin><Insets left="6.0"/></HBox.margin>
+                </Label>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Tarihe göre sıralı · seçenekler için bir etkinliğe tıklayın" styleClass="ipucu"/>
+            </HBox>
+
+            <TableView fx:id="tblEtkinlikler" VBox.vgrow="ALWAYS" styleClass="tablo">
+                <columns>
+                    <TableColumn fx:id="colTarih" text="TARİH" prefWidth="120.0" sortable="false"/>
+                    <TableColumn fx:id="colAd" text="ETKİNLİK" prefWidth="230.0" sortable="false"/>
+                    <TableColumn fx:id="colTur" text="TÜR" prefWidth="100.0" sortable="false"/>
+                    <TableColumn fx:id="colSanatci" text="SANATÇI" prefWidth="200.0" sortable="false"/>
+                    <TableColumn fx:id="colMekan" text="MEKAN" prefWidth="210.0" sortable="false"/>
+                    <TableColumn fx:id="colFiyat" text="FİYAT" prefWidth="95.0" sortable="false"/>
+                    <TableColumn fx:id="colYas" text="YAŞ" prefWidth="70.0" sortable="false"/>
+                    <TableColumn fx:id="colDoluluk" text="DOLULUK" prefWidth="150.0" sortable="false"/>
+                </columns>
+                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/></columnResizePolicy>
+            </TableView>
+        </VBox>
+    </center>
+
+    <!-- ===== ALT ÇUBUK ===== -->
+    <bottom>
+        <HBox alignment="CENTER_LEFT" styleClass="alt-cubuk">
+            <Label fx:id="lblDurum" text="Hoş geldiniz." styleClass="durum"/>
+        </HBox>
+    </bottom>
+</BorderPane>
