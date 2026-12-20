@@ -199,7 +199,12 @@ public class AdminPaneliController {
         Label onayBilgi = new Label(e.getDate().format(TARIH) + "  ·  " + saat(e)
                 + "\n" + mekanAdi(e) + "  ·  " + e.getPlace().getName());
         onayBilgi.getStyleClass().add("sayac");
-        Label onayUyari = new Label("Bu işlem geri alınamaz.");
+        // 3. Kişi: satılmış bilet varsa yönetici uyarılır; silme = iptal, biletler otomatik iade edilir.
+        int satilan = satis.SatisYoneticisi.getInstance().aktifBiletSayisi(e);
+        Label onayUyari = new Label(satilan > 0
+                ? "Bu etkinliğe " + satilan + " bilet satılmış; silinirse hepsi otomatik iade edilir. Bu işlem geri alınamaz."
+                : "Bu işlem geri alınamaz.");
+        onayUyari.setWrapText(true);
         onayUyari.getStyleClass().addAll("alan-etiketi", "vurgulu");
         for (Label l : List.of(onayAd, onayBilgi, onayUyari)) l.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         VBox onayIcerik = new VBox(6, onayAd, onayBilgi, onayUyari);
@@ -224,9 +229,11 @@ public class AdminPaneliController {
 
         Optional<ButtonType> sonuc = onay.showAndWait();
         if (sonuc.isPresent() && sonuc.get() == evet) {
+            String yapan = Oturum.getKullanici() == null ? "yonetici" : Oturum.getKullanici().getKullaniciAdi();
+            int iade = satis.SatisYoneticisi.getInstance().etkinlikIptalEt(e, yapan);   // 3. Kişi
             EtkinlikKatalogu.getInstance().remove(e);
             yenile();
-            hata("\"" + e.getName() + "\" silindi.");
+            hata("\"" + e.getName() + "\" silindi." + (iade > 0 ? " " + iade + " bilet otomatik iade edildi." : ""));
         } else {
             bilgi("Silme işlemi iptal edildi.");
         }
@@ -271,6 +278,7 @@ public class AdminPaneliController {
     // ================= Tablo =================
 
     private void sutunlariHazirla() {
+        afisSutunuEkle();   // 3. Kişi
         colTarih.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue()));
         colTarih.setCellFactory(c -> ikiSatirliHucre(
                 e -> e.getDate().format(DateTimeFormatter.ofPattern("dd MMM yyyy", TR)),
@@ -324,6 +332,41 @@ public class AdminPaneliController {
                 setText(null);
             }
         };
+    }
+
+    /**
+     * 3. Kişi: tablonun soluna küçük afiş sütunu (müşteri galerisiyle aynı afişler).
+     * FXML'e dokunmamak için sütun koddan eklenir; görseller önbelleğe alınır, kaydırırken tekrar yüklenmez.
+     */
+    private final java.util.Map<String, javafx.scene.image.Image> afisOnbellek = new java.util.HashMap<>();
+
+    private void afisSutunuEkle() {
+        TableColumn<Etkinlik, Etkinlik> colAfis = new TableColumn<>("AFİŞ");
+        colAfis.setPrefWidth(70);
+        colAfis.setMinWidth(70);
+        colAfis.setMaxWidth(70);
+        colAfis.setSortable(false);
+        colAfis.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue()));
+        colAfis.setCellFactory(c -> new TableCell<>() {
+            private final javafx.scene.image.ImageView iv = new javafx.scene.image.ImageView();
+            {
+                iv.setFitWidth(40);
+                iv.setFitHeight(57);
+                javafx.scene.shape.Rectangle kirp = new javafx.scene.shape.Rectangle(40, 57);
+                kirp.setArcWidth(8);
+                kirp.setArcHeight(8);
+                iv.setClip(kirp);
+            }
+            @Override protected void updateItem(Etkinlik e, boolean empty) {
+                super.updateItem(e, empty);
+                setText(null);
+                if (empty || e == null || e.getPoster() == null) { setGraphic(null); return; }
+                javafx.scene.image.Image img = afisOnbellek.computeIfAbsent(e.getPoster(), u -> AfisDeposu.gorsel(u, 80, 114));
+                iv.setImage(img);
+                setGraphic(img == null ? null : iv);
+            }
+        });
+        tblEtkinlikler.getColumns().add(0, colAfis);
     }
 
     private void yenile() {

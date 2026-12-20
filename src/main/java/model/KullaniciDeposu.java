@@ -36,6 +36,7 @@ public final class KullaniciDeposu {
         try {
             if (sifre == null || sifre.length == 0) throw new IllegalArgumentException("Şifre boş bırakılamaz.");
             if (!java.util.Arrays.equals(sifre, sifreTekrar)) throw new IllegalArgumentException("Şifreler eşleşmiyor.");
+            guvenlik.SifrePolitikasi.kontrol(sifre, kullaniciAdi);   // 3. Kişi: şifre gücü kuralı
             // Önce tüm alanlar doğrulanır, sonra (pahalı) hash hesaplanır.
             String kAdi = Dogrulayici.kullaniciAdi(kullaniciAdi);
             Dogrulayici.isim(ad, "Ad");
@@ -47,6 +48,36 @@ public final class KullaniciDeposu {
             Musteri m = new Musteri(kAdi, SifreHasher.hashle(sifre), ad, soyad, tcNo, tel, mail);
             kullanicilar.add(m);
             return m;
+        } finally {
+            SifreHasher.temizle(sifre);
+            SifreHasher.temizle(sifreTekrar);
+        }
+    }
+
+    /**
+     * 3. Kişi ekledi: ADMIN, kapı görevlisi / organizatör hesabı açar. Kayıt ekranı sadece müşteri açabildiği için
+     * (kimse kendini yönetici yapamasın) personel hesapları yalnızca buradan, yalnızca ADMIN tarafından açılır.
+     * Şifre politikası ve tüm doğrulamalar müşteri kaydıyla aynıdır; işlem güvenlik loguna yazılır.
+     */
+    public synchronized Organizator organizatorOlustur(Kullanici yapan, String kullaniciAdi, char[] sifre, char[] sifreTekrar,
+                                                     String ad, String soyad, String tc, String telefon, String eposta) {
+        try {
+            if (yapan == null || yapan.getRol() != Rol.ADMIN)
+                throw new SecurityException("Personel hesabını yalnızca ADMIN açabilir.");
+            if (sifre == null || sifre.length == 0) throw new IllegalArgumentException("Şifre boş bırakılamaz.");
+            if (!java.util.Arrays.equals(sifre, sifreTekrar)) throw new IllegalArgumentException("Şifreler eşleşmiyor.");
+            guvenlik.SifrePolitikasi.kontrol(sifre, kullaniciAdi);
+            String kAdi = Dogrulayici.kullaniciAdi(kullaniciAdi);
+            Dogrulayici.isim(ad, "Ad");
+            Dogrulayici.isim(soyad, "Soyad");
+            String tcNo = Dogrulayici.tcKimlikNo(tc);
+            String tel = Dogrulayici.telefon(telefon);
+            String mail = Dogrulayici.eposta(eposta);
+            benzersizMi(kAdi, tcNo, tel, mail);
+            Organizator o = new Organizator(kAdi, SifreHasher.hashle(sifre), ad, soyad, tcNo, tel, mail);
+            kullanicilar.add(o);
+            guvenlik.GuvenlikLogu.kaydet(guvenlik.GuvenlikLogu.Olay.PERSONEL_HESABI_ACILDI, yapan.getKullaniciAdi(), kAdi);
+            return o;
         } finally {
             SifreHasher.temizle(sifre);
             SifreHasher.temizle(sifreTekrar);
@@ -71,6 +102,15 @@ public final class KullaniciDeposu {
         } finally {
             SifreHasher.temizle(sifre);
         }
+    }
+
+    /**
+     * 3. Kişi ekledi: uygulama açılışında kayıt dosyasındaki kullanıcıları geri yükler (KayitServisi).
+     * Dosya HMAC ile doğrulandıktan sonra çağrılır; ekranlardan çağrılmaz.
+     */
+    public synchronized void geriYukle(List<Kullanici> kayitli) {
+        kullanicilar.clear();
+        kullanicilar.addAll(kayitli);
     }
 
     public synchronized Optional<Kullanici> bul(String kullaniciAdi) {

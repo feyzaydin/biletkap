@@ -18,7 +18,11 @@ public final class Oturum {
     public static Kullanici getKullanici() { return kullanici; }
     public static Sepet getSepet() { return sepet; }
 
-    static void ac(Kullanici k) { kullanici = k; sepet = new Sepet(); }
+    /** 3. Kişi: müşterinin sepeti SepetDeposu'ndan gelir; çıkış yapınca ya da uygulama kapanınca kaybolmaz. */
+    static void ac(Kullanici k) {
+        kullanici = k;
+        sepet = k instanceof Musteri m ? satis.SepetDeposu.al(m.getId()) : new Sepet();
+    }
     static void kapat() { kullanici = null; sepet = new Sepet(); }
 
     /** Yetki kontrolü ekranda değil burada yapılır: yalnızca butonu gizlemek yetmez (Bölüm 5). */

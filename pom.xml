@@ -26,6 +26,13 @@
             <version>21.0.6</version>
         </dependency>
 
+        <!-- 3. Kişi: QR kod (bilet ve kapı kontrolü) -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
