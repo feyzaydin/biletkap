@@ -38,3 +38,10 @@ build/
 ### Mac OS ###
 .DS_Store
 .idea/
+
+### Kurulum paketleri (paketle.sh çıktısı) ###
+dist/
+
+### Gizli bilgiler asla repoya girmesin ###
+telegram.properties
+*.key
