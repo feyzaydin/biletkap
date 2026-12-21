@@ -36,11 +36,20 @@ public final class YasKontrolu {
 
     public static synchronized void kaydet(String musteriId, LocalDate dogum) {
         dogrula(dogum);
+        LocalDate eski = DOGUM_TARIHLERI.get(musteriId);
+        if (eski != null && !eski.equals(dogum))   // yoksa yaş küçültülüp 18 yaş altı indirimi alınabilirdi
+            throw new IllegalArgumentException("Doğum tarihi sonradan değiştirilemez.");
         DOGUM_TARIHLERI.put(musteriId, dogum);
     }
 
     public static synchronized Optional<LocalDate> dogumTarihi(String musteriId) {
         return Optional.ofNullable(DOGUM_TARIHLERI.get(musteriId));
+    }
+
+    /** Bugün 18 yaşından küçük mü? Doğum tarihi bilinmiyorsa false. */
+    public static synchronized boolean onSekizAltiMi(Musteri m) {
+        LocalDate d = DOGUM_TARIHLERI.get(m.getId());
+        return d != null && Period.between(d, LocalDate.now()).getYears() < 18;
     }
 
     /** Sepette yaş sınırlı etkinlik var ama müşterinin doğum tarihi bilinmiyor mu? (ekran sormak için) */

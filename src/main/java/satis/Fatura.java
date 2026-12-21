@@ -26,7 +26,7 @@ public class Fatura implements Serializable {
     public static final BigDecimal KDV_ORANI = new BigDecimal("0.20");
 
     private final String no;
-    private final LocalDateTime tarih = LocalDateTime.now();
+    private final LocalDateTime tarih;
     private final String musteriId;
     private final String musteriAdSoyad;
     private final List<Bilet> biletler;
@@ -38,7 +38,14 @@ public class Fatura implements Serializable {
 
     Fatura(String no, Musteri musteri, List<Bilet> biletler, BigDecimal araToplam,
            BigDecimal indirim, String kuponKodu, BigDecimal toplam, Odeme odeme) {
+        this(no, musteri, biletler, araToplam, indirim, kuponKodu, toplam, odeme, LocalDateTime.now());
+    }
+
+    /** Tarihi dışarıdan alan kurucu: yalnızca örnek (geçmiş) satışlar için. */
+    Fatura(String no, Musteri musteri, List<Bilet> biletler, BigDecimal araToplam,
+           BigDecimal indirim, String kuponKodu, BigDecimal toplam, Odeme odeme, LocalDateTime tarih) {
         this.no = no;
+        this.tarih = tarih;
         this.musteriId = musteri.getId();
         this.musteriAdSoyad = musteri.getAdSoyad();
         this.biletler = new ArrayList<>(biletler);

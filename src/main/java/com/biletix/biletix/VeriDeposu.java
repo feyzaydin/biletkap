@@ -7,7 +7,6 @@ import model.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
-import java.util.Random;
 
 /**
  * Formların ortak kullandığı mekan ve sanatçı listeleri.
@@ -111,16 +110,6 @@ public final class VeriDeposu {
 
         EtkinlikKatalogu katalog = EtkinlikKatalogu.getInstance();
         for (Etkinlik e : new Etkinlik[]{yaz, hamlet, gece, kordonFest, piyano, zeynep}) katalog.add(e);
-
-        // Örnek veri: daha önce satılmış biletleri temsil eder (koltuk planında görünsün diye).
-        // Gerçek satışlarda doldur() yalnızca SatisYoneticisi tarafından çağrılır.
-        Random r = new Random(42);
-        Etkinlik[] etkinlikler = {yaz, hamlet, gece, kordonFest, piyano, zeynep};
-        double[] oranlar      = {0.35, 0.60, 0.20, 0.50, 0.10, 0.30};
-        for (int i = 0; i < etkinlikler.length; i++) {
-            for (Koltuk k : etkinlikler[i].getPlace().getKoltuks()) {
-                if (r.nextDouble() < oranlar[i]) etkinlikler[i].doldur(k.getKod());
-            }
-        }
+        // Satılmış biletleri satis.OrnekSatislar üretir: her dolu koltuğun bir müşterisi ve faturası olur.
     }
 }

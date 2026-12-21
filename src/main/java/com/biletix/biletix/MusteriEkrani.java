@@ -47,7 +47,8 @@ public final class MusteriEkrani {
         tabSepet.setContent(sepetSayfasi());
         TabPane sekmeler = new TabPane(new Tab("Etkinlikler", etkinlikSayfasi()), tabSepet,
                 new Tab("Biletlerim", biletlerimSayfasi()),
-                KampanyaSayfasi.sekme(musteri));   // 3. Kişi: kuponlar
+                KampanyaSayfasi.sekme(musteri),   // 3. Kişi: kuponlar
+                ProfilSayfasi.sekme(musteri));
         sekmeler.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         sekmeler.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> yenile());
 

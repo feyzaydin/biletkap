@@ -229,8 +229,7 @@ public class AdminPaneliController {
 
         Optional<ButtonType> sonuc = onay.showAndWait();
         if (sonuc.isPresent() && sonuc.get() == evet) {
-            String yapan = Oturum.getKullanici() == null ? "yonetici" : Oturum.getKullanici().getKullaniciAdi();
-            int iade = satis.SatisYoneticisi.getInstance().etkinlikIptalEt(e, yapan);   // 3. Kişi
+            int iade = satis.SatisYoneticisi.getInstance().etkinlikIptalEt(e, Oturum.getKullanici());   // 3. Kişi
             EtkinlikKatalogu.getInstance().remove(e);
             yenile();
             hata("\"" + e.getName() + "\" silindi." + (iade > 0 ? " " + iade + " bilet otomatik iade edildi." : ""));

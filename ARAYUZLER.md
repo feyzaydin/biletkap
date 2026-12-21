@@ -199,12 +199,11 @@ package odeme;
 public interface Odeme extends Serializable {
     void ode(BigDecimal tutar) throws OdemeBasarisizException;
     void iadeEt(BigDecimal tutar);
-    String getYontemAdi();                    // "Kredi Kartı", "Havale/EFT", "Dijital Cüzdan"
+    String getYontemAdi();                    // "Kredi Kartı", "Havale/EFT", "Davetiye"
     String getMaskeliBilgi();                 // "**** **** **** 4242 (Ad Soyad)"
 }
-// Uygulamalar: KrediKartiOdeme, HavaleOdeme, DijitalCuzdanOdeme
+// Uygulamalar: KrediKartiOdeme, HavaleOdeme (DijitalCuzdanOdeme kaldırıldı; yalnızca eski kayıtları açmak için duruyor)
 // Kart no / CVV kurucuda doğrulanır (Luhn, SKT), ALAN OLARAK SAKLANMAZ; sadece son 4 hane kalır.
-// CuzdanServisi: müşteri id → bakiye (demo: 1000 TL başlangıç)
 ```
 
 ```java
@@ -221,15 +220,16 @@ public final class SatisYoneticisi {          // Singleton — koltuk/bilet duru
     public Optional<Fatura> faturaBul(Bilet b);
 }
 
-public final class KuponServisi {             // OGRENCI10, YILBASI25, HOSGELDIN50
+public final class KuponServisi {             // OGRENCI10 (onaylı öğrenci), GENC10 (18 yaş altı), HOSGELDIN50 (ilk alışveriş), YILBASI25
     public static IndirimKuponu dogrula(String kod, Musteri m) throws GecersizKuponException;
+    public static void sil(String kod, Kullanici yapan);   // sadece ADMIN
 }
 ```
 
 ```java
 package rapor;
 
-public final class RaporServisi {             // yetki: sadece ADMIN / ORGANIZATOR (SecurityException)
+public final class RaporServisi {             // yetki: sadece ADMIN (SecurityException)
     public static Ozet ozet(Kullanici isteyen);
     public static List<EtkinlikRaporu> etkinlikRaporlari(Kullanici isteyen);
     public static Map<String, BigDecimal> turBazindaGelir(Kullanici isteyen);
@@ -289,7 +289,8 @@ gösterilir; stack trace ekrana basılmaz.
   `SatisYoneticisi` üzerinden değiştirilir. Ekranlar bu metodları doğrudan çağırmaz;
   böylece ödeme yapılmadan koltuk dolu gösterilemez, bilet iki kez iade edilemez.
 - **Yetki kontrolü servis katmanında yapılır**, sadece butonu gizlemek yetmez.
-  Raporlar yalnızca `ADMIN` ve `ORGANIZATOR` içindir.
+  Raporlar ve yönetici paneli yalnızca `ADMIN` içindir. `ORGANIZATOR` (kapı görevlisi) yalnızca
+  `kapi.KatilimciServisi` (kişi listesi) ve `kapi.KapiKontrolu` (bilet okutma) kullanabilir.
 - **Kart bilgisi** modelde ve dosyada tutulmaz; faturada yalnızca maskeli hali
   (`**** **** **** 1234`) yer alır. Kart numarası arayüzde `char[]` olarak alınır.
 - **Şifreler** düz metin saklanmaz; 3. Kişi `com.biletapp.guvenlik.SifreHasher`

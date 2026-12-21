@@ -5,7 +5,7 @@
 | Paket | Sınıflar | Görev |
 |---|---|---|
 | `exception` | `BiletSistemiException` + 4 alt sınıf | Kullanıcıya gösterilecek iş kuralı hataları (kalıtım) |
-| `odeme` | `Odeme` (interface), `KrediKartiOdeme`, `HavaleOdeme`, `DijitalCuzdanOdeme`, `OdemeDogrulayici`, `CuzdanServisi` | Ödeme yöntemleri (polimorfizm), Luhn ve IBAN doğrulama |
+| `odeme` | `Odeme` (interface), `KrediKartiOdeme`, `HavaleOdeme`, `OdemeDogrulayici` | Ödeme yöntemleri (polimorfizm), Luhn ve IBAN doğrulama |
 | `satis` | `SatisYoneticisi`, `Fatura`, `IndirimKuponu`, `KuponServisi` | Satın alma, iade, kupon, fatura |
 | `rapor` | `RaporServisi` | Gelir, satılan bilet, doluluk (sadece yöneticiler) |
 | `kayit` | `KayitServisi`, `VeriPaketi` | Verileri HMAC imzalı dosyaya kaydetme / geri yükleme |
@@ -14,7 +14,7 @@
 | `satis` (ek) | `SepetDeposu` | Sepet çıkış yapınca / uygulama kapanınca kaybolmaz |
 | `rapor` (ek) | `CsvYazici` | CSV dışa aktarma (CSV injection korumalı) |
 | `odeme` (ek) | `BankaDogrulamasi` | 3D Secure simülasyonu: 6 haneli kod, 3 dk, 3 deneme, tutara bağlı |
-| `kapi` | `BiletImzasi`, `KapiKontrolu`, `QrKod` | Ed25519 imzalı QR bilet, kısa kod, kapı kontrolü (sahte / kullanılmış / iade) |
+| `kapi` | `BiletImzasi`, `KapiKontrolu`, `KatilimciServisi`, `QrKod` | Ed25519 imzalı QR bilet, kısa kod, kapı kontrolü (sahte / kullanılmış / iade / başka etkinlik), etkinlik kişi listesi |
 | `satis` (ek) | `YasKontrolu` | Doğum tarihi ve etkinlik yaş sınırı |
 | `satis` (ek) | `SatisYoneticisi.yoneticiIadesi`, `davetiyeOlustur`; `odeme.DavetiyeOdeme` | Gerekçeli yönetici iadesi, 0 TL davetiye (raporda ayrı) |
 | `model` (ek) | `KullaniciDeposu.organizatorOlustur` | ADMIN'in açtığı görevli (organizatör) hesabı |
@@ -36,11 +36,14 @@ Arkadaşların dosyalarındaki küçük bağlantılar (hepsinde "3. Kişi" yorum
 
 - **Kartlar:** `4242 4242 4242 4242` → onaylanır · `4000 0000 0000 0002` → banka reddeder (CVV: herhangi 3 hane, SKT: ileri bir tarih)
 - **IBAN:** `TR33 0006 1005 1978 6457 8413 26`
-- **Kuponlar:** `OGRENCI10` (%10) · `YILBASI25` (%25) · `HOSGELDIN50` (%50) — her müşteri bir kuponu bir kez kullanır
-- **Cüzdan:** her müşteri 1000 TL bakiyeyle başlar
-- **Admin şifresi:** ilk açılışta IntelliJ konsoluna yazılır (`[biletix] İlk yönetici hesabı...`). Artık veriler
-  kaydedildiği için şifre sonraki açılışlarda değişmez; not alın.
-- **Verileri sıfırlamak:** uygulama kapalıyken `~/.biletix` klasörünü silin (yeni admin şifresi üretilir).
+- **Kuponlar:** `OGRENCI10` (%10, onaylı öğrenci) · `GENC10` (%10, 18 yaş altı; kapıda kimlik sorulur) · `YILBASI25` (%25) ·
+  `HOSGELDIN50` (%50, yalnızca ilk alışveriş) — her müşteri bir kuponu bir kez kullanır; öğrenci biletiyle birleşmez
+- **Öğrenci onayı:** Profilim → "Öğrenciyim": `.edu.tr` adresine kod, 1 yıl geçerli, bir adres tek hesapta;
+  etkinlik başına 1 öğrenci bileti, kapıda öğrenci belgesi sorulur
+- **Örnek müşteriler:** `ornek_0` … `ornek_79`; doluluk ve kişi listesi için üretilir, bu hesaplara giriş yapılamaz
+- **Yönetici ve görevli şifresi:** ilk açılışta ekranda belirlenir (kullanıcı adları `admin` ve `gorevli`). Terminale ya da
+  koda yazılmaz. Sonradan Raporlar & Yönetim → Kullanıcılar → "Yönetici / Görevli Şifresi…" ile değiştirilir.
+- **Verileri sıfırlamak:** uygulama kapalıyken `~/.biletix` klasörünü silin (şifreler yeniden belirlenir).
 - Uygulamayı pencereyi kapatarak kapatın; IntelliJ'nin kırmızı "Stop" düğmesi kapanışta kaydetmeyi atlar
   (satış ve iadeler zaten anında kaydedilir, yönetici paneli değişiklikleri kapanışta kaydedilir).
 
@@ -82,7 +85,7 @@ Telegram ayarlı değilse ya da internet yoksa bildirimler ekranın sağ üstün
 | Aşırı veri görme | Yöneticinin müşterilerin TC/telefonunu görmesi | Yönetici ekranında da maskeli (veri minimizasyonu) |
 | Bilet sahteciliği / kopyalama | Sahte QR üretmek, aynı QR'ı iki kişiyle kullanmak | Ed25519 imza; kapıda ilk okutma geçerli, tekrarı reddedilir + alarm |
 | İçeriden tehdit | Yöneticinin bedava bilet basması ya da kural dışı iade yapması | Davetiye ve yönetici iadesi sadece ADMIN, gerekçe zorunlu, raporda ayrı, log + alarm |
-| Aşırı yetki | Kapı görevlisinin müşteri verilerini görmesi | Rol tabanlı erişim: ORGANIZATOR sadece etkinlik, rapor, satış, kapı kontrol görür |
+| Aşırı yetki | Kapı görevlisinin müşteri verilerini görmesi | Rol tabanlı erişim: ORGANIZATOR sadece etkinlik kişi listesini görür ve bilet okutur |
 | Log injection | Kullanıcı adına satır sonu koyup sahte kayıt üretmek | Satır sonu ve ayraç karakterleri temizlenir |
 
 ## Sorulabilecek sorular
@@ -99,6 +102,6 @@ Telegram ayarlı değilse ya da internet yoksa bildirimler ekranın sağ üstün
 
 ## Testler
 
-`src/test/java/satis/UcuncuKisiTest.java` — 40 test: Luhn, IBAN, süresi geçmiş kart, kart numarasının saklanmaması, 3D Secure (doğrulamasız ödeme, 3 yanlış kod, tutar değişimi, tek kullanımlık onay),
+Çalıştırma: `./mvnw test`. `src/test/java/satis/UcuncuKisiTest.java` — 44 test: Luhn, IBAN, süresi geçmiş kart, kart numarasının saklanmaması, 3D Secure (doğrulamasız ödeme, 3 yanlış kod, tutar değişimi, tek kullanımlık onay),
 kart sahibi adında rakam olmaması, başarılı satış, reddedilen ödemede hiçbir şeyin değişmemesi, aynı koltuğun iki kez satılamaması, kupon indirimi,
 kuponun ikinci kez kullanılamaması, kupon deneme sınırı, iade, başkasının biletinin iade edilememesi, etkinlik iptalinde otomatik iade, şifre politikası, CSV injection, kalıcı sepet, yaş sınırı, kupon oluşturma, QR üretme/okuma, kapı kontrolü (geçerli/kullanılmış/sahte/iade), görevli hesabı ve rol ayrımı, yönetici iadesi, davetiye, giriş kilidi.

@@ -44,6 +44,8 @@ public final class KullaniciDeposu {
             String tcNo = Dogrulayici.tcKimlikNo(tc);
             String tel = Dogrulayici.telefon(telefon);
             String mail = Dogrulayici.eposta(eposta);
+            if (kAdi.equalsIgnoreCase(YONETICI_ADI) || kAdi.equalsIgnoreCase(GOREVLI_ADI))
+                throw new IllegalArgumentException("Bu kullanıcı adı alınmış.");
             benzersizMi(kAdi, tcNo, tel, mail);
             Musteri m = new Musteri(kAdi, SifreHasher.hashle(sifre), ad, soyad, tcNo, tel, mail);
             kullanicilar.add(m);
@@ -94,7 +96,9 @@ public final class KullaniciDeposu {
     public Optional<Kullanici> girisYap(String kullaniciAdi, char[] sifre) {
         try {
             if (kullaniciAdi == null || sifre == null) return Optional.empty();
-            Optional<Kullanici> k = bul(kullaniciAdi.strip());
+            // Büyük/küçük harf ayrımı vardır: "Selenay" hesabına "selenay" ile girilemez.
+            String ad = kullaniciAdi.strip();
+            Optional<Kullanici> k = bul(ad).filter(x -> x.getKullaniciAdi().equals(ad));
             // Kullanıcı yoksa da hash hesaplanır: yanıt süresinden kullanıcı adının varlığı anlaşılamaz.
             String hash = k.map(Kullanici::getSifreHash).orElse(SAHTE_HASH);
             boolean dogru = SifreHasher.dogrula(sifre, hash);
@@ -127,23 +131,79 @@ public final class KullaniciDeposu {
         }
     }
 
-    /**
-     * Hiç yönetici yoksa "admin" hesabını rastgele, güçlü bir şifreyle oluşturur ve şifreyi döner
-     * (koda gömülü sabit şifre yoktur). Yönetici zaten varsa boş döner.
-     */
-    public synchronized Optional<String> ilkYoneticiyiHazirla() {
-        if (kullanicilar.stream().anyMatch(k -> k.getRol() == Rol.ADMIN)) return Optional.empty();
-        String harfler = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-        java.security.SecureRandom r = new java.security.SecureRandom();
-        char[] sifre = new char[16];
-        for (int i = 0; i < sifre.length; i++) sifre[i] = harfler.charAt(r.nextInt(harfler.length()));
-        String metin = new String(sifre);
-        // Örnek (gerçek olmayan) kişisel veriler; TC algoritmaya uygun bir test numarasıdır.
-        ekle(new Admin("admin", SifreHasher.hashle(sifre), "Sistem", "Yoneticisi",
-                "10000000146", "5000000000", "admin@biletix.local"));
-        SifreHasher.temizle(sifre);
-        return Optional.of(metin);
+    // ================= Yönetici ve görevli şifreleri =================
+
+    public static final String YONETICI_ADI = "admin";
+    public static final String GOREVLI_ADI = "gorevli";
+
+    private Optional<Kullanici> yonetici() {
+        return kullanicilar.stream().filter(k -> k.getRol() == Rol.ADMIN).findFirst();
     }
+    private Optional<Kullanici> gorevli() {
+        return kullanicilar.stream().filter(k -> k.getRol() == Rol.ORGANIZATOR
+                && k.getKullaniciAdi().equals(GOREVLI_ADI)).findFirst();
+    }
+
+    public synchronized boolean yoneticiVar() { return yonetici().isPresent(); }
+
+    /** Yönetici ya da görevli hesabının şifresi henüz belirlenmediyse true (ilk açılış). */
+    public synchronized boolean personelKurulumuGerekli() { return yonetici().isEmpty() || gorevli().isEmpty(); }
+
+    /**
+     * Yöneticinin ve kapı görevlisinin sabit şifresini belirler. Şifre koda gömülmez, terminale yazılmaz;
+     * yalnızca hash'i saklanır. Yönetici hesabı zaten varsa mevcut şifresi doğrulanır.
+     */
+    public synchronized void personelSifreleriniAyarla(char[] mevcut, char[] yonetici, char[] yoneticiTekrar,
+                                                       char[] gorevli, char[] gorevliTekrar) {
+        try {
+            Optional<Kullanici> eskiYonetici = yonetici();
+            if (eskiYonetici.isPresent()) {
+                String ad = eskiYonetici.get().getKullaniciAdi();
+                if (guvenlik.GirisKorumasi.kalanKilit(ad).isPresent())
+                    throw new IllegalArgumentException("Çok fazla hatalı deneme. Biraz bekleyip tekrar deneyin.");
+                if (!SifreHasher.dogrula(mevcut, eskiYonetici.get().getSifreHash())) {
+                    guvenlik.GirisKorumasi.hataliGiris(ad);
+                    throw new IllegalArgumentException("Mevcut yönetici şifresi hatalı.");
+                }
+            }
+            sifreKontrol("Yönetici", yonetici, yoneticiTekrar, YONETICI_ADI);
+            sifreKontrol("Görevli", gorevli, gorevliTekrar, GOREVLI_ADI);
+            if (java.util.Arrays.equals(yonetici, gorevli))
+                throw new IllegalArgumentException("Yönetici ve görevli şifresi aynı olamaz.");
+
+            // Kişisel alanlar örnektir (gerçek kişi değil); TC'ler algoritmaya uygun test numaralarıdır.
+            Optional<Kullanici> eskiGorevli = gorevli();
+            Kullanici g = new Organizator(GOREVLI_ADI, SifreHasher.hashle(gorevli), "Kapı", "Görevlisi",
+                    "10000000078", "5000000001", "gorevli@biletix.local");
+            Kullanici y = eskiYonetici.map(e -> (Kullanici) new Admin(e.getKullaniciAdi(), SifreHasher.hashle(yonetici),
+                            e.getAd(), e.getSoyad(), e.getTcKimlikNo(), e.getTelefon(), e.getEposta()))
+                    .orElseGet(() -> new Admin(YONETICI_ADI, SifreHasher.hashle(yonetici), "Sistem", "Yoneticisi",
+                            "10000000146", "5000000000", "admin@biletix.local"));
+            degistirVeyaEkle(eskiGorevli, g);
+            degistirVeyaEkle(eskiYonetici, y);
+            guvenlik.GuvenlikLogu.kaydet(guvenlik.GuvenlikLogu.Olay.PERSONEL_SIFRESI_DEGISTI, y.getKullaniciAdi(),
+                    "yönetici ve görevli şifresi belirlendi");
+        } finally {
+            for (char[] c : new char[][]{mevcut, yonetici, yoneticiTekrar, gorevli, gorevliTekrar}) SifreHasher.temizle(c);
+        }
+    }
+
+    private static void sifreKontrol(String kim, char[] sifre, char[] tekrar, String kullaniciAdi) {
+        if (!java.util.Arrays.equals(sifre, tekrar)) throw new IllegalArgumentException(kim + " şifreleri eşleşmiyor.");
+        try {
+            guvenlik.SifrePolitikasi.kontrol(sifre, kullaniciAdi);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(kim + ": " + e.getMessage());
+        }
+    }
+
+    private void degistirVeyaEkle(Optional<Kullanici> eski, Kullanici yeni) {
+        if (eski.isPresent()) kullanicilar.set(kullanicilar.indexOf(eski.get()), yeni);
+        else ekle(yeni);
+    }
+
+    /** Örnek satış kayıtlarının müşterileri için (satis.OrnekSatislar). Yalnızca müşteri kabul eder. */
+    public synchronized void ornekMusteriEkle(Musteri m) { ekle(m); }
 
     private static final String SAHTE_HASH = SifreHasher.hashle("sahte-sifre-zamanlama".toCharArray());
 }

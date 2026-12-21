@@ -19,17 +19,23 @@ public class HelloApplication extends Application {
         KayitServisi.baslat();
         OrnekAfisler.tamamla();   // 3. Kişi: örnek etkinliklere hazır afişler
 
-        model.KullaniciDeposu.getInstance().ilkYoneticiyiHazirla().ifPresent(sifre -> {
-            System.out.println("[biletix] İlk yönetici hesabı oluşturuldu -> kullanıcı adı: admin  şifre: " + sifre);
-            System.out.println("[biletix] Bu şifre bir daha gösterilmeyecek; not alın.");
-            KayitServisi.kaydetSessiz();   // 3. Kişi: admin hemen kaydedilir, bir sonraki açılışta şifre değişmez
-        });
+        // Örnek satışlar: her dolu koltuğun bir müşterisi olsun (kişi listesi ile doluluk uyuşsun).
+        if (satis.OrnekSatislar.hazirla(sonuc != KayitServisi.Sonuc.YUKLENDI)) KayitServisi.kaydetSessiz();
         // 3. Kişi: IntelliJ'nin "Stop" düğmesiyle kapatılsa bile veriler kaydedilsin.
         Runtime.getRuntime().addShutdownHook(new Thread(KayitServisi::kaydetSessiz, "biletix-kayit"));
         // 3. Kişi: Telegram ayarlı değilse bildirimler ekranın köşesinde "telefon bildirimi" olarak görünür.
         bildirim.BildirimServisi.setYerelGosterici(TelefonBildirimi::goster);
         System.out.println("[biletix] " + bildirim.TelegramIstemcisi.durum());
         GirisEkrani.goster(stage);
+        if (sonuc == KayitServisi.Sonuc.OKUNAMADI) {
+            Alert a = new Alert(Alert.AlertType.WARNING, "Kayıt dosyası bu sürümle açılamadı. Silinmedi; "
+                    + KayitServisi.klasor() + " klasöründe yedeklendi. Uygulama örnek verilerle açıldı.");
+            a.initOwner(stage);
+            a.setHeaderText("Eski kayıtlar yüklenemedi");
+            a.showAndWait();
+        }
+        // İlk açılışta yönetici ve görevli şifresi ekranda belirlenir (koda gömülmez, terminale yazılmaz).
+        if (model.KullaniciDeposu.getInstance().personelKurulumuGerekli()) PersonelSifreEkrani.goster(stage);
 
         // Açılış güvenlik kontrolleri: kayıt dosyası ya da güvenlik logu kurcalandıysa yöneticiyi uyar.
         int bozukSatir = GuvenlikLogu.dogrula();

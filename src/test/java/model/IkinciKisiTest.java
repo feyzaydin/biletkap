@@ -55,16 +55,18 @@ class IkinciKisiTest {
     // ---------- Kayıt / giriş ----------
     @Test void kayitVeGiris() {
         KullaniciDeposu d = KullaniciDeposu.getInstance();
-        char[] s = "Sifre123".toCharArray();
-        Musteri m = d.musteriKaydet("testkisi", s, "Sifre123".toCharArray(), "Test", "Kişi",
+        char[] s = "Sifre123!".toCharArray();
+        Musteri m = d.musteriKaydet("testkisi", s, "Sifre123!".toCharArray(), "Test", "Kişi",
                 "10000000146", "5551112233", "test@ornek.com");
-        assertArrayEquals(new char[8], s, "şifre dizisi bellekte sıfırlanmalı");
+        assertArrayEquals(new char[9], s, "şifre dizisi bellekte sıfırlanmalı");
         assertEquals(Rol.MUSTERI, m.getRol());
         assertEquals("100******46", m.getTcMaskeli());
         assertFalse(m.toString().contains("10000000146"));
-        assertTrue(d.girisYap("testkisi", "Sifre123".toCharArray()).isPresent());
+        assertTrue(d.girisYap("testkisi", "Sifre123!".toCharArray()).isPresent());
+        assertTrue(d.girisYap("TestKisi", "Sifre123!".toCharArray()).isEmpty(), "kullanıcı adında büyük/küçük harf ayrımı");
+        assertTrue(d.girisYap("testkisi", "sifre123!".toCharArray()).isEmpty(), "şifrede büyük/küçük harf ayrımı");
         assertTrue(d.girisYap("testkisi", "yanlis".toCharArray()).isEmpty());
-        assertTrue(d.girisYap("olmayan", "Sifre123".toCharArray()).isEmpty());
+        assertTrue(d.girisYap("olmayan", "Sifre123!".toCharArray()).isEmpty());
         // aynı TC / telefon / e-posta / kullanıcı adı ile ikinci kayıt reddedilir
         assertThrows(IllegalArgumentException.class, () -> d.musteriKaydet("baskasi", "x".toCharArray(), "x".toCharArray(),
                 "Baska", "Kisi", "10000000146", "5559998877", "b@ornek.com"));

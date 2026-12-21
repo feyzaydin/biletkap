@@ -58,6 +58,15 @@
                     <target>27</target>
                 </configuration>
             </plugin>
+            <!-- Maven'ın varsayılan (eski) surefire sürümü JUnit 5 testlerini görmüyor: 0 test çalışıp "başarılı" diyordu. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+                <configuration>
+                    <useModulePath>false</useModulePath>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
