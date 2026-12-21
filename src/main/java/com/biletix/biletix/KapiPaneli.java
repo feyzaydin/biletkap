@@ -44,6 +44,7 @@ final class KapiPaneli {
         java.util.function.Consumer<String> kontrol = metin -> {
             uyari.setText("");
             try {
+                kayit.KayitServisi.tazele();   // bilet az önce başka bir bilgisayarda alınmış olabilir
                 KapiKontrolu.Sonuc r = KapiKontrolu.okut(metin, gorevli, etkinlik.get());
                 String renk = switch (r.durum()) {
                     case GECERLI -> "#1E8E3E";

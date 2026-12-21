@@ -1,8 +1,7 @@
 package satis;
 
-import bildirim.BildirimServisi;
-import guvenlik.DogrulamaKodu;
 import guvenlik.GuvenlikLogu;
+import guvenlik.MailKodu;
 import exception.BiletSistemiException;
 import model.Bilet;
 import model.BiletKategorisi;
@@ -11,8 +10,6 @@ import model.Musteri;
 import model.RezervasyonDurumu;
 
 import java.io.Serializable;
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,11 +26,8 @@ public final class OgrenciOnayi {
     /** Onaylanan okul adresi ve onayın son günü. */
     public record Onay(String eposta, LocalDate bitis) implements Serializable {}
 
-    private record Bekleyen(String eposta, DogrulamaKodu kod) {}
-
-    private static final Duration YENI_KOD_ARASI = Duration.ofSeconds(60);
     private static final Map<String, Onay> ONAYLAR = new HashMap<>();
-    private static final Map<String, Bekleyen> BEKLEYENLER = new HashMap<>();
+    private static final Map<String, String> BEKLEYENLER = new HashMap<>();   // müşteri id → kod gönderilen okul adresi
 
     private OgrenciOnayi() {}
 
@@ -44,29 +38,24 @@ public final class OgrenciOnayi {
         return o != null && !LocalDate.now().isAfter(o.bitis());
     }
 
-    /** Okul adresini denetler ve kod gönderir; sorun varsa gösterilebilir mesajla IllegalArgumentException. */
-    public static synchronized void kodGonder(Musteri m, String eposta) {
+    /** Okul adresini denetler ve kod gönderir (az önce gönderildiyse false); sorun varsa gösterilebilir mesajla IllegalArgumentException. */
+    public static synchronized boolean kodGonder(Musteri m, String eposta, java.util.function.Consumer<String> basarisiz) {
         String e = Dogrulayici.eposta(eposta);
         if (!e.endsWith(".edu.tr"))
             throw new IllegalArgumentException("Okul e-postanız .edu.tr ile bitmelidir.");
         baskaHesaptaMi(m, e);
-        Bekleyen b = BEKLEYENLER.get(m.getId());
-        if (b != null && b.kod().getOlusturma().plus(YENI_KOD_ARASI).isAfter(Instant.now()))
-            throw new IllegalArgumentException("Az önce kod gönderildi. Yeni kod için 1 dakika bekleyin.");
-        DogrulamaKodu kod = new DogrulamaKodu();
-        BEKLEYENLER.put(m.getId(), new Bekleyen(e, kod));
-        // Mail sistemi bağlanınca kod buradan okul adresine gönderilecek.
-        BildirimServisi.gonder("🎓 Biletix: " + e + " için öğrenci doğrulama kodunuz: " + kod.getKod()
-                + ". Kod 10 dakika geçerlidir, kimseyle paylaşmayın.");
+        boolean gitti = MailKodu.gonder(MailKodu.Amac.OGRENCI, e, true, basarisiz);
+        BEKLEYENLER.put(m.getId(), e);
+        return gitti;
     }
 
     public static synchronized Onay onayla(Musteri m, String girilenKod) {
-        Bekleyen b = BEKLEYENLER.get(m.getId());
+        String b = BEKLEYENLER.get(m.getId());
         if (b == null) throw new IllegalArgumentException("Önce okul e-postanıza kod gönderin.");
-        b.kod().dogrula(girilenKod);
+        MailKodu.dogrula(MailKodu.Amac.OGRENCI, b, girilenKod);
         BEKLEYENLER.remove(m.getId());
-        baskaHesaptaMi(m, b.eposta());   // kod beklerken başka hesap almış olabilir
-        Onay o = new Onay(b.eposta(), LocalDate.now().plusYears(1));
+        baskaHesaptaMi(m, b);   // kod beklerken başka hesap almış olabilir
+        Onay o = new Onay(b, LocalDate.now().plusYears(1));
         ONAYLAR.put(m.getId(), o);
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.OGRENCI_ONAYLANDI, m.getKullaniciAdi(), "son gün " + o.bitis());
         return o;
@@ -95,7 +84,7 @@ public final class OgrenciOnayi {
     }
 
     /** ali+1@okul.edu.tr ile ali@okul.edu.tr aynı posta kutusudur. */
-    private static String yalin(String e) { return e.replaceFirst("\\+[^@]*@", "@"); }
+    public static String yalin(String e) { return e.replaceFirst("\\+[^@]*@", "@"); }
 
     /** Kayıt servisi için. */
     public static synchronized Map<String, Onay> tumu() { return new HashMap<>(ONAYLAR); }

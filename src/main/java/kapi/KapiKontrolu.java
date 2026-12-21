@@ -64,7 +64,20 @@ public final class KapiKontrolu {
             return new Sonuc(Durum.KULLANILMIS, "Bu bilet ZATEN KULLANILMIŞ (giriş: "
                     + once.toLocalTime().withNano(0) + "). Kopya bilet olabilir. (" + ozet + ")", b);
         }
-        KULLANILANLAR.put(b.getId(), LocalDateTime.now());
+        LocalDateTime simdi = LocalDateTime.now();
+        var ortak = SatisYoneticisi.getInstance().getOrtakKayit();
+        if (ortak != null) {   // iki kapıda aynı anda okutulan bilet: ilk yazan geçer
+            try {
+                if (!ortak.girisYaz(b, simdi)) {
+                    GuvenlikLogu.kaydet(GuvenlikLogu.Olay.KULLANILMIS_BILET_DENEMESI, kim, ozet);
+                    return new Sonuc(Durum.KULLANILMIS, "Bu bilet az önce BAŞKA BİR KAPIDA kullanılmış ya da iade edilmiş. ("
+                            + ozet + ")", b);
+                }
+            } catch (exception.BiletSistemiException e) {
+                throw new IllegalArgumentException("Bilet kontrol edilemedi. " + e.getMessage());
+            }
+        }
+        KULLANILANLAR.put(b.getId(), simdi);
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.BILET_KULLANILDI, kim, ozet);
         SatisYoneticisi.getInstance().kaydetmeyiTetikle();
         return new Sonuc(Durum.GECERLI, "GEÇERLİ — giriş yapabilir. " + ozet, b, belgeUyarisi(b));

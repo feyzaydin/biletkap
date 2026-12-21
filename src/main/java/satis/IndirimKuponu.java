@@ -55,6 +55,10 @@ public class IndirimKuponu implements Serializable {
         kullananMusteriler.add(musteriId);
     }
 
+    /** Kayıt servisi için: kuponu kullanan müşteriler. */
+    public Set<String> getKullananlar() { return Set.copyOf(kullananMusteriler); }
+    public void kullananlariYukle(Set<String> musteriler) { kullananMusteriler.addAll(musteriler); }
+
     public BigDecimal indirimHesapla(BigDecimal tutar) {
         BigDecimal indirim = tutar.multiply(BigDecimal.valueOf(yuzde))
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);

@@ -33,6 +33,20 @@
             <version>3.5.3</version>
         </dependency>
 
+        <!-- Mail gönderimi (doğrulama kodu, bilet onayı) -->
+        <dependency>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>jakarta.mail</artifactId>
+            <version>2.0.5</version>
+        </dependency>
+
+        <!-- Ortak veritabanı (PostgreSQL) sürücüsü -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.15</version>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
@@ -65,6 +79,8 @@
                 <version>3.5.2</version>
                 <configuration>
                     <useModulePath>false</useModulePath>
+                    <!-- Testler gerçek mail göndermez. -->
+                    <systemPropertyVariables><biletix.mail>kapali</biletix.mail></systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>

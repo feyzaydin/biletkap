@@ -83,6 +83,7 @@ public final class GirisEkrani {
                 geriSay(kAdi, btnGiris);
                 return;
             }
+            kayit.KayitServisi.tazele();   // hesap az önce başka bir bilgisayarda açılmış olabilir
             Optional<Kullanici> k = KullaniciDeposu.getInstance().girisYap(kAdi, sifre);
             if (k.isEmpty()) {
                 Optional<java.time.Duration> yeniKilit = guvenlik.GirisKorumasi.hataliGiris(kAdi);
@@ -104,6 +105,17 @@ public final class GirisEkrani {
         VBox v = new VBox(8, Ui.etiket(gorevliGirisi ? "Görevli girişi" : "Hoş geldiniz", "sekme-baslik"),
                 Ui.etiket("KULLANICI ADI", "alan-etiketi"), txtKullanici,
                 Ui.etiket("ŞİFRE", "alan-etiketi"), txtSifre, new Region(), btnGiris);
+        if (!gorevliGirisi) {
+            Hyperlink unuttum = new Hyperlink("Şifremi unuttum");
+            unuttum.setOnAction(e -> {
+                String ad = SifreUnuttumEkrani.goster(pencere);
+                if (ad == null) return;
+                txtKullanici.setText(ad);
+                txtSifre.requestFocus();
+                Ui.durum(lblDurum, "Şifreniz yenilendi. Kullanıcı adınız: " + ad, "basari");
+            });
+            v.getChildren().add(unuttum);
+        }
         v.setPadding(new Insets(22));
         return v;
     }
@@ -232,9 +244,18 @@ public final class GirisEkrani {
             }
             try {
                 satis.YasKontrolu.dogrula(dogum.getValue());   // 3. Kişi
+                kayit.KayitServisi.tazele();
+                hesap.HesapServisi.uyelikKontrol(kAdi.getText(), s1, s2, tc.getText(), tel.getText(), eposta.getText());
+                String mail = Dogrulayici.eposta(eposta.getText());
+                boolean onaylandi = KodEkrani.sor(pencere, "Üyeliğinizi onaylayın", mail,
+                        h -> guvenlik.MailKodu.gonder(guvenlik.MailKodu.Amac.UYELIK, mail, true, h),
+                        kod -> guvenlik.MailKodu.dogrula(guvenlik.MailKodu.Amac.UYELIK, mail, kod));
+                if (!onaylandi) throw new IllegalArgumentException("Üyelik için mailinize gelen kodu girmelisiniz.");
+                kayit.KayitServisi.tazele();   // kod beklenirken başka bilgisayarda üyelik açılmış olabilir
                 Musteri m = KullaniciDeposu.getInstance().musteriKaydet(kAdi.getText(), s1, s2,
-                        ad.getText(), soyad.getText(), tc.getText(), tel.getText(), eposta.getText());
+                        ad.getText(), soyad.getText(), tc.getText(), tel.getText(), mail);
                 satis.YasKontrolu.kaydet(m.getId(), dogum.getValue());
+                kayit.KayitServisi.kaydetZorunlu();   // ortak veritabanı kabul etmezse üyelik açılmaz
                 Ui.durum(lblDurum, "Kayıt başarılı. Hoş geldiniz, " + m.getAdSoyad() + "!", "basari");
                 Oturum.ac(m);
                 MusteriEkrani.goster(pencere);

@@ -10,14 +10,16 @@ import java.util.UUID;
  * Kişisel veriler (TC, telefon, e-posta) kurucuda {@link Dogrulayici} ile denetlenir; geçersiz veriyle nesne oluşmaz.
  */
 public abstract class Kullanici implements Serializable {
-    private final String id = UUID.randomUUID().toString();
+    /** Sabit sürüm numarası: sınıfa metod eklemek eski kayıt dosyalarını bozmasın. */
+    private static final long serialVersionUID = 4672609115415077418L;
+    private String id = UUID.randomUUID().toString();
     private final String kullaniciAdi;
-    private final String sifreHash;
+    private String sifreHash;
     private final String ad;
     private final String soyad;
     private final String tcKimlikNo;
-    private final String telefon;
-    private final String eposta;
+    private String telefon;
+    private String eposta;
 
     protected Kullanici(String kullaniciAdi, String sifreHash, String ad, String soyad,
                         String tcKimlikNo, String telefon, String eposta) {
@@ -32,6 +34,8 @@ public abstract class Kullanici implements Serializable {
     }
 
     public String getId() { return id; }
+    /** Yalnızca veritabanından okurken ve şifre yenilenirken çağrılır: nesne, kayıtlı kimliğiyle geri yüklenir. */
+    public void kimligiYukle(String id) { this.id = id; }
     public String getKullaniciAdi() { return kullaniciAdi; }
     public String getAd() { return ad; }
     public String getSoyad() { return soyad; }
@@ -39,6 +43,16 @@ public abstract class Kullanici implements Serializable {
     public String getTcKimlikNo() { return tcKimlikNo; }
     public String getTelefon() { return telefon; }
     public String getEposta() { return eposta; }
+    /** Yalnızca HesapServisi çağırır (mail koduyla onaylandıktan sonra). */
+    public void telefonDegistir(String yeni) { this.telefon = Dogrulayici.telefon(yeni); }
+    /** Yalnızca HesapServisi çağırır (yeni adres kodla onaylandıktan sonra). */
+    public void epostaDegistir(String yeni) { this.eposta = Dogrulayici.eposta(yeni); }
+    /** Yalnızca HesapServisi çağırır; düz şifre değil, SifreHasher sonucu verilir. */
+    public void sifreHashDegistir(String yeniHash) {
+        if (yeniHash == null || yeniHash.isBlank()) throw new IllegalArgumentException("Şifre bilgisi eksik.");
+        this.sifreHash = yeniHash;
+    }
+
     /** Yalnızca giriş doğrulamasında kullanılır; ekranda gösterilmez. */
     public String getSifreHash() { return sifreHash; }
 

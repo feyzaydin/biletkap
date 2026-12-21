@@ -179,6 +179,8 @@ public final class KullaniciDeposu {
                             e.getAd(), e.getSoyad(), e.getTcKimlikNo(), e.getTelefon(), e.getEposta()))
                     .orElseGet(() -> new Admin(YONETICI_ADI, SifreHasher.hashle(yonetici), "Sistem", "Yoneticisi",
                             "10000000146", "5000000000", "admin@biletix.local"));
+            eskiGorevli.ifPresent(e -> g.kimligiYukle(e.getId()));   // aynı hesap: kimlik değişmez
+            eskiYonetici.ifPresent(e -> y.kimligiYukle(e.getId()));
             degistirVeyaEkle(eskiGorevli, g);
             degistirVeyaEkle(eskiYonetici, y);
             guvenlik.GuvenlikLogu.kaydet(guvenlik.GuvenlikLogu.Olay.PERSONEL_SIFRESI_DEGISTI, y.getKullaniciAdi(),

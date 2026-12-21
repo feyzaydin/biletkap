@@ -33,7 +33,8 @@ public final class GuvenlikLogu {
         YETKISIZ_ISLEM, ETKINLIK_IPTAL, VERI_DISA_AKTARILDI, KUPON_OLUSTURULDU,
         BILET_KULLANILDI, SAHTE_BILET, KULLANILMIS_BILET_DENEMESI, PERSONEL_HESABI_ACILDI,
         YONETICI_IADESI, DAVETIYE_VERILDI, VERI_BUTUNLUK_HATASI, LOG_BUTUNLUK_HATASI,
-        KUPON_SILINDI, PERSONEL_SIFRESI_DEGISTI, OGRENCI_ONAYLANDI
+        KUPON_SILINDI, PERSONEL_SIFRESI_DEGISTI, OGRENCI_ONAYLANDI,
+        SIFRE_YENILENDI, TELEFON_DEGISTI, EPOSTA_DEGISTI, HESAP_SILINDI
     }
 
     private static final String BASLANGIC = "0".repeat(64);
@@ -62,12 +63,12 @@ public final class GuvenlikLogu {
 
     // ======================= GÜVENLİK ALARMI =======================
 
-    /** Bu olaylarda yöneticinin telefonuna (Telegram) anında alarm gider; admin log okumak zorunda kalmaz. */
+    /** Bu olaylarda projenin mail kutusuna anında alarm gider; admin log okumak zorunda kalmaz. */
     private static final java.util.Set<Olay> ALARM = java.util.EnumSet.of(
             Olay.HESAP_KILITLENDI, Olay.KUPON_DENEME_SINIRI, Olay.YETKISIZ_ISLEM, Olay.SAHTE_BILET,
             Olay.KULLANILMIS_BILET_DENEMESI, Olay.VERI_BUTUNLUK_HATASI, Olay.LOG_BUTUNLUK_HATASI,
             Olay.PERSONEL_HESABI_ACILDI, Olay.YONETICI_IADESI, Olay.DAVETIYE_VERILDI);
-    /** Aynı olay + kişi için en fazla 2 dakikada bir alarm (alarm yağmuruyla telefonu kilitlemeyi önler). */
+    /** Aynı olay + kişi için en fazla 2 dakikada bir alarm (alarm yağmurunu önler). */
     private static final java.util.Map<String, java.time.Instant> SON_ALARM = new java.util.HashMap<>();
 
     private static void alarmGonder(Olay olay, String kim, String detay) {
@@ -90,7 +91,7 @@ public final class GuvenlikLogu {
             case DAVETIYE_VERILDI -> "Ücretsiz davetiye verildi";
             default -> olay.toString();
         };
-        bildirim.BildirimServisi.gonder("🚨 Biletix Güvenlik Alarmı: " + ne + " · kullanıcı: " + temizle(kim)
+        bildirim.MailServisi.alarm("🚨 Biletix Güvenlik Alarmı: " + ne + " · kullanıcı: " + temizle(kim)
                 + " · " + temizle(detay) + " · " + LocalDateTime.now().format(ZAMAN));
     }
 
@@ -101,23 +102,32 @@ public final class GuvenlikLogu {
     public static synchronized int dogrula() {
         if (!Files.exists(dosya())) return -1;
         try {
-            List<String> satirlar = Files.readAllLines(dosya(), StandardCharsets.UTF_8);
-            String onceki = BASLANGIC;
-            for (int i = 0; i < satirlar.size(); i++) {
-                String satir = satirlar.get(i);
-                int ayrac = satir.lastIndexOf('|');
-                if (ayrac < 0) return i + 1;
-                String icerik = satir.substring(0, ayrac);
-                String kayitliOzet = satir.substring(ayrac + 1);
-                String beklenen = sha256(onceki + "|" + icerik);
-                if (!MessageDigest.isEqual(beklenen.getBytes(StandardCharsets.US_ASCII),
-                        kayitliOzet.getBytes(StandardCharsets.US_ASCII))) return i + 1;
-                onceki = kayitliOzet;
-            }
-            return -1;
+            return zincirKontrol(satirlar());
         } catch (IOException e) {
             return 1;
         }
+    }
+
+    /** Yerel kaydın bütün satırları (kayıt servisi ortak veritabanına aktarır). */
+    public static synchronized List<String> satirlar() throws IOException {
+        return Files.exists(dosya()) ? Files.readAllLines(dosya(), StandardCharsets.UTF_8) : List.of();
+    }
+
+    /** Hash zinciri sağlamsa -1; değilse koptuğu satır numarası (1'den başlar). */
+    public static int zincirKontrol(List<String> satirlar) {
+        String onceki = BASLANGIC;
+        for (int i = 0; i < satirlar.size(); i++) {
+            String satir = satirlar.get(i);
+            int ayrac = satir.lastIndexOf('|');
+            if (ayrac < 0) return i + 1;
+            String icerik = satir.substring(0, ayrac);
+            String kayitliOzet = satir.substring(ayrac + 1);
+            String beklenen = sha256(onceki + "|" + icerik);
+            if (!MessageDigest.isEqual(beklenen.getBytes(StandardCharsets.US_ASCII),
+                    kayitliOzet.getBytes(StandardCharsets.US_ASCII))) return i + 1;
+            onceki = kayitliOzet;
+        }
+        return -1;
     }
 
     /** Son n kaydı (özet sütunu olmadan) döner; rapor ekranında göstermek için. */

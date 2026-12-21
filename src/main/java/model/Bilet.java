@@ -14,11 +14,15 @@ import java.util.UUID;
  * uyduğunu denetler (VIP koltuğa yalnızca VIP bilet, diğer koltuklara Standart/Öğrenci bilet).
  */
 public abstract class Bilet implements Serializable {
-    private final String id = UUID.randomUUID().toString();
+    /** Sabit sürüm numarası: sınıfa metod eklemek eski kayıt dosyalarını bozmasın. */
+    private static final long serialVersionUID = -3052884519513329933L;
+    private String id = UUID.randomUUID().toString();
     private final Etkinlik etkinlik;
     private final Koltuk koltuk;
-    private final LocalDateTime olusturmaZamani = LocalDateTime.now();
+    private LocalDateTime olusturmaZamani = LocalDateTime.now();
     private RezervasyonDurumu durum = RezervasyonDurumu.AKTIF;
+    /** Satış anındaki fiyat. Satılmamış (sepetteki) bilette null: fiyat etkinliğin güncel fiyatından hesaplanır. */
+    private BigDecimal sabitFiyat;
 
     protected Bilet(Etkinlik etkinlik, Koltuk koltuk) {
         if (etkinlik == null || koltuk == null)
@@ -34,6 +38,15 @@ public abstract class Bilet implements Serializable {
     }
 
     public String getId() { return id; }
+    /** Yalnızca veritabanından okurken çağrılır: bilet, kayıtlı bilgileriyle geri yüklenir (sepetteki bilette fiyat null). */
+    public void kaydiYukle(String id, LocalDateTime olusturma, RezervasyonDurumu durum, BigDecimal fiyat) {
+        this.id = id;
+        this.olusturmaZamani = olusturma;
+        this.durum = durum;
+        this.sabitFiyat = fiyat;
+    }
+    /** Satışta çağrılır: etkinliğin fiyatı sonradan değişse de bu biletin fiyatı (ve iadesi) değişmez. */
+    public void fiyatiSabitle() { if (sabitFiyat == null) sabitFiyat = fiyatHesapla(); }
     public Etkinlik getEtkinlik() { return etkinlik; }
     public Koltuk getKoltuk() { return koltuk; }
     public LocalDateTime getOlusturmaZamani() { return olusturmaZamani; }
@@ -49,6 +62,7 @@ public abstract class Bilet implements Serializable {
 
     /** Etkinliğin temel fiyatı × kategori katsayısı, kuruşa yuvarlanmış. */
     public BigDecimal fiyatHesapla() {
+        if (sabitFiyat != null) return sabitFiyat;
         BigDecimal temel = etkinlik.getPrice() == null ? BigDecimal.ZERO : etkinlik.getPrice();
         return temel.multiply(katsayi()).setScale(2, RoundingMode.HALF_UP);
     }

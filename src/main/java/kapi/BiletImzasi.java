@@ -84,6 +84,29 @@ public final class BiletImzasi {
         }
     }
 
+    /** Ortak veritabanı için: anahtar çifti metin olarak (veritabanında şifreli saklanır). */
+    public static String anahtarMetni() throws IOException {
+        try {
+            KeyPair k = anahtarlar();
+            return Base64.getEncoder().encodeToString(k.getPrivate().getEncoded()) + ":"
+                    + Base64.getEncoder().encodeToString(k.getPublic().getEncoded());
+        } catch (GeneralSecurityException e) {
+            throw new IOException("Bilet imza anahtarı okunamadı", e);
+        }
+    }
+
+    /** Bütün bilgisayarlar aynı anahtarı kullanır; yoksa başka bilgisayarda alınan bilet kapıda "sahte" görünürdü. */
+    public static synchronized void anahtarYukle(String metin) throws IOException {
+        try {
+            String[] p = metin.split(":");
+            KeyFactory kf = KeyFactory.getInstance("Ed25519");
+            anahtarlar = new KeyPair(kf.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(p[1]))),
+                    kf.generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(p[0]))));
+        } catch (GeneralSecurityException | RuntimeException e) {
+            throw new IOException("Bilet imza anahtarı okunamadı", e);
+        }
+    }
+
     /** Anahtar çifti ilk kullanımda üretilir ve ~/.biletix içinde saklanır (özel anahtar: sadece sahibi okur). */
     private static synchronized KeyPair anahtarlar() throws IOException, GeneralSecurityException {
         if (anahtarlar != null) return anahtarlar;

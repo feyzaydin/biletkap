@@ -176,16 +176,25 @@ public class AdminPaneliController {
         baslik.getStyleClass().add("menu-baslik");
 
         MenuItem duzenle = new MenuItem("✎   Düzenle");
-        duzenle.setOnAction(a -> etkinlikFormunuAc(e));
+        duzenle.setOnAction(a -> guncel(e).ifPresent(this::etkinlikFormunuAc));
 
         MenuItem koltuklar = new MenuItem("▦   Koltukları Gör");
-        koltuklar.setOnAction(a -> KoltukPlani.ac(tblEtkinlikler.getScene().getWindow(), e, mekanAdi(e)));
+        koltuklar.setOnAction(a -> guncel(e).ifPresent(g -> KoltukPlani.ac(tblEtkinlikler.getScene().getWindow(), g, mekanAdi(g))));
 
         MenuItem sil = new MenuItem("🗑   Sil");
         sil.getStyleClass().add("menu-sil");
-        sil.setOnAction(a -> sil(e));
+        sil.setOnAction(a -> guncel(e).ifPresent(this::sil));
 
         return new ContextMenu(baslik, new SeparatorMenuItem(), duzenle, koltuklar, new SeparatorMenuItem(), sil);
+    }
+
+    /** Ortak veritabanındaki değişiklikleri alır ve etkinliğin güncel halini verir (bu arada silinmişse uyarır). */
+    private Optional<Etkinlik> guncel(Etkinlik e) {
+        if (!kayit.KayitServisi.tazele()) return Optional.of(e);
+        yenile();
+        Optional<Etkinlik> g = EtkinlikKatalogu.getInstance().bul(e.getId());
+        if (g.isEmpty()) hata("Bu etkinlik başka bir bilgisayarda silinmiş.");
+        return g;
     }
 
     private void sil(Etkinlik e) {
@@ -229,7 +238,13 @@ public class AdminPaneliController {
 
         Optional<ButtonType> sonuc = onay.showAndWait();
         if (sonuc.isPresent() && sonuc.get() == evet) {
-            int iade = satis.SatisYoneticisi.getInstance().etkinlikIptalEt(e, Oturum.getKullanici());   // 3. Kişi
+            int iade;
+            try {
+                iade = satis.SatisYoneticisi.getInstance().etkinlikIptalEt(e, Oturum.getKullanici());   // 3. Kişi
+            } catch (exception.BiletSistemiException ex) {
+                hata(ex.getMessage());
+                return;
+            }
             EtkinlikKatalogu.getInstance().remove(e);
             yenile();
             hata("\"" + e.getName() + "\" silindi." + (iade > 0 ? " " + iade + " bilet otomatik iade edildi." : ""));

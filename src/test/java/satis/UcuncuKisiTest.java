@@ -476,7 +476,7 @@ class UcuncuKisiTest {
 
     // ---------- İndirim kuralları ----------
     private static void ogrenciYap(Musteri m, String eposta) {
-        OgrenciOnayi.kodGonder(m, eposta);
+        OgrenciOnayi.kodGonder(m, eposta, h -> {});
         OgrenciOnayi.onayla(m, sonKod);
     }
     private static Fatura al(Musteri m, Bilet b, String kupon) throws Exception {
@@ -491,8 +491,8 @@ class UcuncuKisiTest {
         assertThrows(exception.BiletSistemiException.class, () -> al(m, new OgrenciBilet(etkinlik, k), null));
         assertFalse(etkinlik.isDolu(k));
         assertThrows(GecersizKuponException.class, () -> KuponServisi.dogrula("OGRENCI10", m));
-        assertThrows(IllegalArgumentException.class, () -> OgrenciOnayi.kodGonder(m, "ali@gmail.com"));
-        assertThrows(IllegalArgumentException.class, () -> OgrenciOnayi.kodGonder(m, "ali@sahteedu.tr"));
+        assertThrows(IllegalArgumentException.class, () -> OgrenciOnayi.kodGonder(m, "ali@gmail.com", h -> {}));
+        assertThrows(IllegalArgumentException.class, () -> OgrenciOnayi.kodGonder(m, "ali@sahteedu.tr", h -> {}));
         ogrenciYap(m, "ali@okul.edu.tr");
         assertEquals(0, new BigDecimal("50").compareTo(al(m, new OgrenciBilet(etkinlik, k), null).getToplam()));
         assertEquals("OGRENCI10", KuponServisi.dogrula("OGRENCI10", m).getKod());
@@ -501,8 +501,8 @@ class UcuncuKisiTest {
     @Test void okulAdresiIkinciHesaptaKullanilamaz() {
         ogrenciYap(yeniMusteri(), "tek@okul.edu.tr");
         Musteri b = yeniMusteri();
-        assertThrows(IllegalArgumentException.class, () -> OgrenciOnayi.kodGonder(b, "Tek@okul.edu.tr"));
-        assertThrows(IllegalArgumentException.class, () -> OgrenciOnayi.kodGonder(b, "tek+2@okul.edu.tr"));
+        assertThrows(IllegalArgumentException.class, () -> OgrenciOnayi.kodGonder(b, "Tek@okul.edu.tr", h -> {}));
+        assertThrows(IllegalArgumentException.class, () -> OgrenciOnayi.kodGonder(b, "tek+2@okul.edu.tr", h -> {}));
     }
 
     @Test void suresiDolanOgrenciOnayiGecmez() {
