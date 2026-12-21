@@ -178,7 +178,7 @@ Bu hatalar “kontrol edilen” (checked) türdendir: satış ya da iade yapan h
 | Satış | `fatura`, `bilet`, `kupon`, `kupon_kullanim`, `giris` |
 | Güvenlik ve yönetim | `guvenlik_log`, `giris_kilidi`, `ayar`, `surum` |
 
-Bağlantı bilgileri `~/.biletix/veritabani.properties` dosyasındadır; GitHub’a ve teslim paketine konmaz. Dosya yoksa uygulama yalnızca o bilgisayara ait, HMAC-SHA256 ile imzalı `veri.bin` dosyasıyla çalışır. Yerel kipte yapılanlar ortak veritabanına aktarılmaz.
+Bağlantı bilgileri `~/.biletix/veritabani.properties` dosyasındadır; GitHub’a konmaz; teslimde öğretim elemanına parolalı arşiv olarak verilir. Dosya yoksa uygulama yalnızca o bilgisayara ait, HMAC-SHA256 ile imzalı `veri.bin` dosyasıyla çalışır. Yerel kipte yapılanlar ortak veritabanına aktarılmaz.
 
 <a id="b6"></a>
 
@@ -279,7 +279,7 @@ Bunlara ek olarak iş mantığı istismarı (çift iade, aynı koltuğu iki kez 
 - **Yarış durumu:** Yazan işlemler satır kilidiyle sıraya girer; koltuk ve öğrenci bileti ayrıca tekil indekslerle korunur.
 - **Silinemez kayıt:** `guvenlik_log` tablosunda UPDATE, DELETE ve TRUNCATE veritabanı tetikleyicisiyle reddedilir.
 - **Kod maili:** Mail gönderilemezse kod ekranda gösterilmez; yoksa interneti kesen biri, adrese sahip olmadan kodu öğrenirdi. “Şifremi unuttum” ekranı adresin kayıtlı olup olmadığını söylemez.
-- **Gizli bilgiler:** Veritabanı şifresi, şifreleme anahtarı ve mail şifresi kodda yoktur; ayar dosyası `.gitignore` ile engellenir. Ekip içinde parolalı arşivle paylaşıldı, parola ayrı kanaldan iletildi.
+- **Gizli bilgiler:** Veritabanı şifresi, şifreleme anahtarı ve mail şifresi kodda yoktur; ayar dosyası `.gitignore` ile engellenir. Ekip üyeleri ve öğretim elemanı dışında kimseyle paylaşılmaz; parolalı arşivle verilir, parola ayrı iletilir.
 - **Kod inceleme:** Değişiklikler ayrı dalda yapılır ve pull request ile ana dala alınır.
 
 <a id="b84"></a>
@@ -356,7 +356,7 @@ update guvenlik_log       →  ERROR: guvenlik kaydi degistirilemez
 
 Hiçbir sistem tamamen güvenli değildir. Bildiğimiz zayıf noktalar şunlardır:
 
-- **Arada sunucu yok:** Uygulama veritabanına doğrudan bağlanır. Ayar dosyasını ele geçiren biri uygulamadaki yetki, kilit ve kod kontrollerini atlayıp veriyi okuyabilir, güvenlik kaydındaki korumayı da kaldırabilir. Bu yüzden dosya yalnızca ekip üyelerindedir. Kalıcı çözüm, şifreyi yalnızca kendinde tutan bir ara sunucudur (API).
+- **Arada sunucu yok:** Uygulama veritabanına doğrudan bağlanır. Ayar dosyasını ele geçiren biri uygulamadaki yetki, kilit ve kod kontrollerini atlayıp veriyi okuyabilir, güvenlik kaydındaki korumayı da kaldırabilir. Bu yüzden dosya yalnızca ekip üyelerine ve öğretim elemanına verilir. Kalıcı çözüm, şifreyi yalnızca kendinde tutan bir ara sunucudur (API).
 - **Şifrelenmeyen alanlar:** Ad, soyad ve kullanıcı adı veritabanında açık durur.
 - **PBKDF2 tekrar sayısı:** 210.000 kullanıyoruz; OWASP bu yöntem için 600.000 öneriyor. Tekrar sayısı özetle birlikte saklandığı için eski şifreleri bozmadan yükseltilebilir.
 - **Kupon:** Hesabını silip yeniden üye olan biri hoş geldin kuponunu tekrar kullanabilir.
@@ -376,7 +376,7 @@ Hiçbir sistem tamamen güvenli değildir. Bildiğimiz zayıf noktalar şunlard�
 2. Ortak veri kullanılacaksa `veritabani.properties` dosyasını `~/.biletix` klasörüne koyun. Bu adım isteğe bağlıdır.
 3. `./mvnw javafx:run` komutuyla çalıştırın.
 
-Dosya olmadan uygulama örnek verilerle ve yerel kayıtla açılır, doğrulama kodları ekranda görünür. Ortak veritabanı ayarı güvenlik nedeniyle teslim paketine konmamıştır.
+Dosya olmadan uygulama örnek verilerle ve yerel kayıtla açılır, doğrulama kodları ekranda görünür. Ortak veritabanı ayarı teslim klasöründe parolalı arşiv (`ayar.zip`) olarak bulunur, parolası ayrı iletilir; GitHub’da yer almaz.
 
 <a id="b10"></a>
 
