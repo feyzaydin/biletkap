@@ -21,7 +21,7 @@ import java.util.Map;
  * Yönetici raporları: gelir, satılan bilet, doluluk.
  * <p>
  * Yetki kontrolü BURADA yapılır (sadece "Raporlar" düğmesini gizlemek yetmez): her metod isteyen
- * kullanıcıyı alır; ADMIN ya da ORGANIZATOR değilse SecurityException fırlatır.
+ * kullanıcıyı alır; ADMIN değilse SecurityException fırlatır (görevli de raporları göremez).
  * Gelir, satışlardan (faturalardan) hesaplanır ve iadeler düşülür.
  */
 public final class RaporServisi {
@@ -37,7 +37,7 @@ public final class RaporServisi {
     private RaporServisi() {}
 
     private static void yetkiKontrol(Kullanici k) {
-        if (k == null || (k.getRol() != Rol.ADMIN && k.getRol() != Rol.ORGANIZATOR))
+        if (k == null || k.getRol() != Rol.ADMIN)
             throw new SecurityException("Raporları yalnızca yöneticiler görebilir.");
     }
 

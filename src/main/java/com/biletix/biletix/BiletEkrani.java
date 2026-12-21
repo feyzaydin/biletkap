@@ -33,7 +33,12 @@ final class BiletEkrani {
 
     private BiletEkrani() {}
 
-    static void goster(Window sahip, Bilet b) {
+    static void goster(Window sahip, Bilet b) { goster(sahip, b, null); }
+
+    /** Görevli ekranı: kişinin adı görünür, QR dosyaya kaydedilemez (bilet kopyalanmasın). */
+    static void gorevliyeGoster(Window sahip, Bilet b, String adSoyad) { goster(sahip, b, adSoyad); }
+
+    private static void goster(Window sahip, Bilet b, String gorevliIcinAd) {
         Stage p = new Stage();
         String icerik = BiletImzasi.qrIcerigi(b);
         String kisa = BiletImzasi.kisaKod(b);
@@ -75,6 +80,12 @@ final class BiletEkrani {
                 Ui.etiket(b.getEtkinlik().getDate().format(ZAMAN)),
                 Ui.etiket("Koltuk " + b.getKoltuk().getKod() + " · " + MusteriEkrani.kategoriAdi(b.getKategori()), "hucre-kalin"),
                 qr, kod, lblDurum, uyari, new HBox(10, kaydet, Ui.bosluk(), kapat));
+        if (gorevliIcinAd != null) {
+            kaydet.setVisible(false);
+            uyari.setVisible(false);
+            uyari.setManaged(false);
+            kart.getChildren().add(0, Ui.etiket(gorevliIcinAd, "sekme-baslik"));
+        }
         kart.setAlignment(Pos.TOP_CENTER);
         kart.getStyleClass().add("kart");
         kart.setMaxWidth(380);
@@ -85,7 +96,7 @@ final class BiletEkrani {
         p.initOwner(sahip);
         p.initModality(Modality.WINDOW_MODAL);
         p.setTitle("Biletix – Dijital Bilet");
-        p.setScene(Ui.sahne(Ui.temali(new BorderPane(sayfa, Ui.baslik("Biletim"), null, null, null)), 440, 760));
+        p.setScene(Ui.sahne(Ui.temali(new BorderPane(sayfa, Ui.baslik(gorevliIcinAd == null ? "Biletim" : "Katılımcı Bileti"), null, null, null)), 440, 760));
         p.showAndWait();
     }
 }

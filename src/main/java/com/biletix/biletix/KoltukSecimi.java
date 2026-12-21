@@ -49,7 +49,10 @@ final class KoltukSecimi {
         cizim.setScaleX(olcek);
         cizim.setScaleY(olcek);
 
-        cmbKategori.getItems().addAll(BiletKategorisi.STANDART, BiletKategorisi.OGRENCI);
+        // Öğrenci bileti yalnızca onaylı öğrenciye sunulur; asıl kontrol SatisYoneticisi'nde.
+        boolean ogrenci = Oturum.getKullanici() instanceof Musteri m && satis.OgrenciOnayi.ogrenciMi(m);
+        cmbKategori.getItems().add(BiletKategorisi.STANDART);
+        if (ogrenci) cmbKategori.getItems().add(BiletKategorisi.OGRENCI);
         cmbKategori.setValue(BiletKategorisi.STANDART);
         cmbKategori.setConverter(new javafx.util.StringConverter<>() {
             @Override public String toString(BiletKategorisi k) { return k == null ? "" : MusteriEkrani.kategoriAdi(k); }
@@ -72,7 +75,8 @@ final class KoltukSecimi {
                 lblSecimUst.getStyleClass().setAll(lblSecim.getStyleClass()));
 
         VBox kart = new VBox(12, ustEylem, new HBox(8, Ui.etiket(mekanAdi + " · " + etkinlik.getPlace().getName(), "kart-baslik"),
-                Ui.bosluk(), Ui.etiket("Temel fiyat " + Ui.tl(etkinlik.getPrice()) + " · VIP ×1,5 · Öğrenci %50 indirimli", "ipucu")),
+                Ui.bosluk(), Ui.etiket("Temel fiyat " + Ui.tl(etkinlik.getPrice()) + " · VIP ×1,5 · "
+                        + (ogrenci ? "Öğrenci %50 indirimli (etkinlik başına 1)" : "Öğrenci indirimi için Profilim'den onay alın"), "ipucu")),
                 new Separator(), lejant, kaydirma);
         kart.getStyleClass().add("kart");
         VBox.setVgrow(kart, Priority.ALWAYS);
@@ -144,9 +148,13 @@ final class KoltukSecimi {
     private boolean sepeteEkle() {
         if (secili.isEmpty()) { Ui.durum(lblSecim, "Önce en az bir koltuk seçin.", "hata"); return false; }
         try {
-            for (Koltuk k : secili) sepet.biletEkle(biletOlustur(k));
+            java.util.List<Bilet> yeni = secili.stream().map(this::biletOlustur).toList();
+            java.util.List<Bilet> hepsi = new java.util.ArrayList<>(sepet.getBiletler());
+            hepsi.addAll(yeni);
+            satis.OgrenciOnayi.biletSiniri(Oturum.musteriGerekli(), hepsi);   // sepete hiçbiri eklenmeden denetlenir
+            yeni.forEach(sepet::biletEkle);
             return true;
-        } catch (RuntimeException ex) {
+        } catch (exception.BiletSistemiException | RuntimeException ex) {
             Ui.durum(lblSecim, ex.getMessage(), "hata");
             return false;
         }

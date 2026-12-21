@@ -4,26 +4,21 @@ import exception.OdemeBasarisizException;
 
 import java.math.BigDecimal;
 
-/** Uygulama içi cüzdandan ödeme. Bakiye CuzdanServisi'nde tutulur. */
+/**
+ * KALDIRILDI: dijital cüzdanla artık ödeme yapılamaz. Sınıf yalnızca, daha önce cüzdanla ödenmiş faturaların
+ * bulunduğu eski kayıt dosyaları açılabilsin diye duruyor (silinirse o dosyalar okunamaz).
+ */
 public class DijitalCuzdanOdeme implements Odeme {
-    /** Sabit sürüm numarası: sınıfa metod eklemek eski kayıt dosyalarını bozmasın. */
     private static final long serialVersionUID = 7288335542075204934L;
 
     private final String musteriId;
 
-    public DijitalCuzdanOdeme(String musteriId) {
-        if (musteriId == null) throw new IllegalArgumentException("Müşteri bilgisi eksik.");
-        this.musteriId = musteriId;
-    }
+    private DijitalCuzdanOdeme(String musteriId) { this.musteriId = musteriId; }
 
-    @Override
-    public void ode(BigDecimal tutar) throws OdemeBasarisizException {
-        if (!OdemeDogrulayici.tutarGecerli(tutar))
-            throw new OdemeBasarisizException("Geçersiz ödeme tutarı.");
-        CuzdanServisi.cek(musteriId, tutar);
+    @Override public void ode(BigDecimal tutar) throws OdemeBasarisizException {
+        throw new OdemeBasarisizException("Dijital cüzdan artık kullanılmıyor.");
     }
-
-    @Override public void iadeEt(BigDecimal tutar) { CuzdanServisi.yatir(musteriId, tutar); }
+    @Override public void iadeEt(BigDecimal tutar) { /* cüzdan bakiyesi yok; tutar faturada görünür */ }
     @Override public String getYontemAdi() { return "Dijital Cüzdan"; }
-    @Override public String getMaskeliBilgi() { return "Biletix Cüzdan"; }
+    @Override public String getMaskeliBilgi() { return "Eski kayıt"; }
 }

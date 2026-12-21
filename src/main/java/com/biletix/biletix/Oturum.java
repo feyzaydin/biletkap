@@ -32,6 +32,6 @@ public final class Oturum {
     }
 
     public static boolean yoneticiMi() {
-        return kullanici != null && (kullanici.getRol() == Rol.ADMIN || kullanici.getRol() == Rol.ORGANIZATOR);
+        return kullanici != null && kullanici.getRol() == Rol.ADMIN;
     }
 }

@@ -1,6 +1,9 @@
 package guvenlik;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -10,7 +13,7 @@ import java.util.Set;
  * şifre, saldırganın ilk deneyeceği sözlük kelimeleri arasındadır. Kurallar (NIST SP 800-63B'den esinlenerek):
  * <ul>
  *   <li>en az 8, en fazla 128 karakter</li>
- *   <li>en az bir harf ve bir rakam</li>
+ *   <li>en az bir büyük harf, bir küçük harf, bir rakam ve bir özel karakter</li>
  *   <li>kullanıcı adını içeremez</li>
  *   <li>bilinen yaygın şifrelerden biri olamaz</li>
  * </ul>
@@ -27,26 +30,41 @@ public final class SifrePolitikasi {
 
     private SifrePolitikasi() {}
 
+    /** Her kural ve sağlanıp sağlanmadığı, sırayla (ekranda yazarken göstermek için). */
+    public static Map<String, Boolean> kurallar(char[] sifre) {
+        boolean buyuk = false, kucuk = false, rakam = false, ozel = false;
+        for (char c : sifre) {
+            if (Character.isUpperCase(c)) buyuk = true;
+            else if (Character.isLowerCase(c)) kucuk = true;
+            else if (Character.isDigit(c)) rakam = true;
+            else if (!Character.isWhitespace(c) && !Character.isLetter(c)) ozel = true;
+        }
+        Map<String, Boolean> k = new LinkedHashMap<>();
+        k.put("En az " + EN_AZ + " karakter", sifre.length >= EN_AZ);
+        k.put("Büyük harf", buyuk);
+        k.put("Küçük harf", kucuk);
+        k.put("Rakam", rakam);
+        k.put("Özel karakter (! . @ gibi)", ozel);
+        return k;
+    }
+
     /** Kurala uymuyorsa kullanıcıya gösterilebilir mesajla IllegalArgumentException fırlatır. */
     public static void kontrol(char[] sifre, String kullaniciAdi) {
         if (sifre == null || sifre.length < EN_AZ)
             throw new IllegalArgumentException("Şifre en az " + EN_AZ + " karakter olmalıdır.");
         if (sifre.length > EN_FAZLA)
             throw new IllegalArgumentException("Şifre en fazla " + EN_FAZLA + " karakter olabilir.");
-        boolean harf = false, rakam = false;
-        for (char c : sifre) {
-            if (Character.isLetter(c)) harf = true;
-            if (Character.isDigit(c)) rakam = true;
-        }
-        if (!harf || !rakam)
-            throw new IllegalArgumentException("Şifre en az bir harf ve bir rakam içermelidir.");
+        List<String> eksik = kurallar(sifre).entrySet().stream().filter(k -> !k.getValue()).map(Map.Entry::getKey).toList();
+        if (!eksik.isEmpty())
+            throw new IllegalArgumentException("Şifrede eksik: " + String.join(", ", eksik).toLowerCase(Locale.forLanguageTag("tr")) + ".");
 
         // Karşılaştırma için geçici String; hemen kapsam dışına çıkar.
         String kucuk = new String(sifre).toLowerCase(Locale.ROOT);
         if (kullaniciAdi != null && kullaniciAdi.strip().length() >= 3
                 && kucuk.contains(kullaniciAdi.strip().toLowerCase(Locale.ROOT)))
             throw new IllegalArgumentException("Şifre kullanıcı adınızı içeremez.");
-        if (YAYGIN.contains(kucuk))
+        // "Password1!" da yaygındır: özel karakterler atılarak da bakılır.
+        if (YAYGIN.contains(kucuk) || YAYGIN.contains(kucuk.replaceAll("[^\\p{L}\\p{Nd}]", "")))
             throw new IllegalArgumentException("Bu şifre çok yaygın ve kolay tahmin edilir; başka bir şifre seçin.");
     }
 }

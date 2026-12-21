@@ -69,19 +69,81 @@ final class Ui {
         return kok;
     }
 
+    /** "uuuu" + STRICT: 31.02.2000 gibi olmayan günler sessizce 29 Şubat'a çevrilmez, reddedilir. */
+    private static final java.time.format.DateTimeFormatter TARIH = java.time.format.DateTimeFormatter
+            .ofPattern("dd.MM.uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT);
+
+    /** gg.aa.yyyy metnini tarihe çevirir; geçerli bir tarih değilse null. */
+    static java.time.LocalDate tarihCoz(String s) {
+        try { return s == null ? null : java.time.LocalDate.parse(s.strip(), TARIH); }
+        catch (java.time.format.DateTimeParseException e) { return null; }
+    }
+
+    /** Yalnızca rakam yazılır, noktalar kendiliğinden gelir: 15082003 → 15.08.2003. "5." yazılırsa 05. olur. */
+    static javafx.scene.control.TextFormatter.Change tarihNoktala(javafx.scene.control.TextFormatter.Change d) {
+        if (!d.isContentChange()) return d;
+        String yeni = d.getControlNewText();
+        int imlec = Math.min(d.getCaretPosition(), yeni.length());
+        boolean ekleme = !d.getText().isEmpty();
+        String bas = tarihRakamlari(yeni.substring(0, imlec)), tum = tarihRakamlari(yeni);
+        if (tum.length() > 8) return null;
+        String metin = noktaliYaz(tum, ekleme);
+        d.setRange(0, d.getControlText().length());
+        d.setText(metin);
+        int yer = Math.min(noktaliYaz(bas, ekleme).length(), metin.length());
+        d.setCaretPosition(yer);
+        d.setAnchor(yer);
+        return d;
+    }
+
+    /** Rakamları alır; noktadan önce tek hane kalmışsa başına 0 koyar (5.8.2003 → 05082003). */
+    private static String tarihRakamlari(String s) {
+        StringBuilder b = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            if (c >= '0' && c <= '9') b.append(c);
+            else if (c == '.' && (b.length() == 1 || b.length() == 3)) b.insert(b.length() - 1, '0');
+        }
+        return b.toString();
+    }
+
+    private static String noktaliYaz(String rakam, boolean ekleme) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < rakam.length(); i++) {
+            b.append(rakam.charAt(i));
+            boolean grupSonu = i == 1 || i == 3;
+            if (grupSonu && (ekleme || i < rakam.length() - 1)) b.append('.');
+        }
+        return b.toString();
+    }
+
     /** 3. Kişi: tarih seçicileri bilgisayarın dilinden bağımsız olarak gg.aa.yyyy gösterir. */
     static javafx.scene.control.DatePicker tarihSecici(java.time.LocalDate deger) {
         javafx.scene.control.DatePicker dp = new javafx.scene.control.DatePicker(deger);
-        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
         dp.setConverter(new javafx.util.StringConverter<>() {
-            @Override public String toString(java.time.LocalDate d) { return d == null ? "" : d.format(f); }
-            @Override public java.time.LocalDate fromString(String s) {
-                try { return s == null || s.isBlank() ? null : java.time.LocalDate.parse(s.strip(), f); }
-                catch (java.time.format.DateTimeParseException e) { return null; }
-            }
+            @Override public String toString(java.time.LocalDate d) { return d == null ? "" : d.format(TARIH); }
+            @Override public java.time.LocalDate fromString(String s) { return tarihCoz(s); }
         });
+        dp.getEditor().setTextFormatter(new javafx.scene.control.TextFormatter<String>(Ui::tarihNoktala));
         dp.setPromptText("gg.aa.yyyy");
         return dp;
+    }
+
+    /** Şifre kuralları; yazdıkça sağlananlar ✓ olur. */
+    static javafx.scene.layout.FlowPane sifreKurallari(javafx.scene.control.PasswordField p) {
+        javafx.scene.layout.FlowPane f = new javafx.scene.layout.FlowPane(12, 2);
+        Runnable yaz = () -> {
+            char[] s = p.getText().toCharArray();
+            f.getChildren().clear();
+            guvenlik.SifrePolitikasi.kurallar(s).forEach((kural, tamam) -> {
+                Label l = etiket((tamam ? "✓ " : "○ ") + kural, "ipucu");
+                if (tamam) l.setStyle("-fx-text-fill: #1E8E3E; -fx-font-weight: bold;");
+                f.getChildren().add(l);
+            });
+            guvenlik.SifreHasher.temizle(s);
+        };
+        p.textProperty().addListener((o, a, b) -> yaz.run());
+        yaz.run();
+        return f;
     }
 
     static void durum(Label l, String mesaj, String sinif) {

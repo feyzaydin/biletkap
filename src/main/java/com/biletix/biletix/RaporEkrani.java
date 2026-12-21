@@ -88,18 +88,15 @@ final class RaporEkrani {
             HBox grafikler = new HBox(16, pasta(turGeliri), cubuk(satirlar));
             HBox.setHgrow(grafikler.getChildren().get(1), Priority.ALWAYS);
 
-            // Rol tabanlı erişim (en az yetki): ORGANIZATOR / kapı görevlisi kişisel verileri, kuponları ve
-            // güvenlik kayıtlarını görmez. Aynı kontroller servislerde de yapılır.
-            boolean admin = isteyen.getRol() == model.Rol.ADMIN;
+            // Bu pencere yalnızca ADMIN içindir (RaporServisi de denetler); görevlinin ekranı GorevliEkrani'dır.
             sekmeler.getTabs().addAll(
                     new Tab("Genel Bakış", sayfa(kutular, grafikler)),
                     new Tab("Etkinlikler", sayfa(tablo(satirlar))),
-                    new Tab("Satışlar", sayfa(satislarKarti(RaporServisi.faturalar(isteyen)))));
-            if (admin) sekmeler.getTabs().addAll(
+                    new Tab("Satışlar", sayfa(satislarKarti(RaporServisi.faturalar(isteyen)))),
                     new Tab("Kullanıcılar", sayfa(kullanicilarKarti(RaporServisi.kullanicilar(isteyen)))),
-                    new Tab("Kuponlar", sayfa(kuponlarKarti())));
-            sekmeler.getTabs().add(new Tab("Kapı Kontrol", sayfa(kapiKarti())));
-            if (admin) sekmeler.getTabs().add(new Tab("Güvenlik", sayfa(guvenlikKarti())));
+                    new Tab("Kuponlar", sayfa(kuponlarKarti())),
+                    new Tab("Kapı Kontrol", sayfa(kapiKarti())),
+                    new Tab("Güvenlik", sayfa(guvenlikKarti())));
             sekmeler.getSelectionModel().select(secili);
         } catch (SecurityException ex) {
             sekmeler.getTabs().add(new Tab("Yetki", sayfa(Ui.etiket(ex.getMessage(), "durum", "hata"))));
@@ -349,7 +346,12 @@ final class RaporEkrani {
         HBox.setHgrow(not, Priority.ALWAYS);
         Button personel = Ui.dugme("Görevli Hesabı Aç…", "dugme-lacivert", "dugme-kucuk");
         personel.setOnAction(e -> gorevliHesabiAc());
-        return kart("Kullanıcılar (" + kullanicilar.size() + ")", t, new HBox(10, not, personel, kilit));
+        Button sifreler = Ui.dugme("Yönetici / Görevli Şifresi…", "dugme-cerceve", "dugme-kucuk");
+        sifreler.setOnAction(e -> {
+            if (PersonelSifreEkrani.goster(pencere)) Ui.durum(lblDurum, "Yönetici ve görevli şifresi güncellendi.", "basari");
+        });
+        for (Button b : List.of(sifreler, personel, kilit)) b.setMinWidth(Region.USE_PREF_SIZE);
+        return kart("Kullanıcılar (" + kullanicilar.size() + ")", t, new HBox(10, not, sifreler, personel, kilit));
     }
 
     /** ADMIN, kapı görevlisi / organizatör hesabı açar (kayıt ekranı sadece müşteri açar). */
@@ -368,8 +370,8 @@ final class RaporEkrani {
         Dialog<ButtonType> d = new Dialog<>();
         d.initOwner(pencere);
         d.setTitle("Görevli hesabı aç");
-        d.setHeaderText("ORGANİZATÖR rolü: etkinlikler, raporlar, satışlar ve kapı kontrolü.\n"
-                + "Kullanıcılar, kuponlar ve güvenlik kayıtlarını göremez (en az yetki).");
+        d.setHeaderText("Görevli yalnızca etkinlik kişi listesini ve bilet QR'larını görür, kapıda bilet okutur.\n"
+                + "Yönetici paneline ve raporlara giremez (en az yetki).");
         d.getDialogPane().setContent(g);
         d.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
         if (d.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
@@ -450,13 +452,31 @@ final class RaporEkrani {
                 Ui.durum(lblDurum, ex.getMessage(), "hata");
             }
         });
+        Button sil = Ui.dugme("Seçili Kuponu Sil", "dugme-cerceve", "dugme-kucuk");
+        sil.disableProperty().bind(t.getSelectionModel().selectedItemProperty().isNull());
+        sil.setOnAction(e -> {
+            satis.IndirimKuponu k = t.getSelectionModel().getSelectedItem();
+            Alert onay = new Alert(Alert.AlertType.CONFIRMATION, "Kupon artık kullanılamaz ve Kampanyalar sekmesinden kalkar. "
+                    + "Bu kuponla yapılmış satışlar değişmez.", ButtonType.YES, ButtonType.NO);
+            onay.initOwner(pencere);
+            onay.setHeaderText(k.getKod() + " kuponu silinsin mi?");
+            if (onay.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+            try {
+                satis.KuponServisi.sil(k.getKod(), isteyen);
+                t.setItems(FXCollections.observableArrayList(satis.KuponServisi.tumKuponlar()));
+                Ui.durum(lblDurum, k.getKod() + " silindi.", "basari");
+                kayit.KayitServisi.kaydetSessiz();
+            } catch (IllegalArgumentException | SecurityException ex) {
+                Ui.durum(lblDurum, ex.getMessage(), "hata");
+            }
+        });
         HBox form = new HBox(12, alan("KUPON KODU", kod), alan("İNDİRİM %", yuzde), alan("SON GÜN", son),
                 alan("KULLANIM HAKKI", limit), olustur);
         form.setAlignment(Pos.BOTTOM_LEFT);
         Label not = Ui.etiket("Kod 3-20 büyük harf/rakam olmalı, indirim en fazla %90. Her müşteri bir kuponu bir kez kullanabilir. "
                 + "Oluşturulan her kupon güvenlik kaydına yazılır.", "ipucu");
         not.setWrapText(true);
-        return kart("İndirim Kuponları", t, new Separator(), Ui.etiket("Yeni Kupon", "kart-baslik"), form, not);
+        return kart("İndirim Kuponları", t, new HBox(Ui.bosluk(), sil), new Separator(), Ui.etiket("Yeni Kupon", "kart-baslik"), form, not);
     }
 
     private static VBox alan(String ad, javafx.scene.Node n) {
@@ -466,61 +486,14 @@ final class RaporEkrani {
     // ================= KAPI KONTROL =================
 
     private VBox kapiKarti() {
-        TextField giris = new TextField();
-        giris.setPromptText("QR içeriği ya da kısa kod (ör. BX-7K2PQ-9QXMA)");
-        giris.getStyleClass().add("giris");
-        HBox.setHgrow(giris, Priority.ALWAYS);
-        Label sonuc = new Label("Bileti okutun: QR görselini yükleyin ya da kısa kodu yazın.");
-        sonuc.setWrapText(true);
-        sonuc.setMaxWidth(Double.MAX_VALUE);
-        sonuc.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 26; -fx-background-radius: 10;"
-                + " -fx-background-color: #E8EBF2; -fx-text-fill: #5A6478;");
-
-        java.util.function.Consumer<String> kontrol = metin -> {
-            try {
-                kapi.KapiKontrolu.Sonuc r = kapi.KapiKontrolu.okut(metin, isteyen);
-                String renk = switch (r.durum()) {
-                    case GECERLI -> "#1E8E3E";
-                    case SAHTE -> "#E11D2E";
-                    default -> "#E08A00";
-                };
-                String simge = switch (r.durum()) { case GECERLI -> "✅  "; case SAHTE -> "❌  "; default -> "⚠️  "; };
-                sonuc.setText(simge + r.mesaj());
-                sonuc.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-padding: 26; -fx-background-radius: 10;"
-                        + " -fx-background-color: " + renk + "; -fx-text-fill: white;");
-            } catch (SecurityException ex) {
-                sonuc.setText(ex.getMessage());
-            }
-            giris.clear();
-        };
-        Button kontrolEt = Ui.dugme("Kontrol Et", "dugme-kirmizi");
-        kontrolEt.setDefaultButton(true);
-        kontrolEt.setOnAction(e -> kontrol.accept(giris.getText()));
-        Button yukle = Ui.dugme("QR Görseli Yükle", "dugme-lacivert");
-        yukle.setOnAction(e -> {
-            FileChooser fc = new FileChooser();
-            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Görsel", "*.png", "*.jpg", "*.jpeg"));
-            File f = fc.showOpenDialog(pencere);
-            if (f == null) return;
-            javafx.scene.image.Image img = new javafx.scene.image.Image(f.toURI().toString());
-            int w = (int) img.getWidth(), h = (int) img.getHeight();
-            String okunan = null;
-            if (!img.isError() && w > 0 && h > 0) {
-                int[] piksel = new int[w * h];
-                img.getPixelReader().getPixels(0, 0, w, h, javafx.scene.image.PixelFormat.getIntArgbInstance(), piksel, 0, w);
-                okunan = kapi.QrKod.oku(piksel, w, h);
-            }
-            if (okunan == null) {
-                sonuc.setText("QR okunamadı. Görsel net değilse kısa kodu elle yazın.");
-                return;
-            }
-            kontrol.accept(okunan);
+        ComboBox<model.Etkinlik> etkinlik = new ComboBox<>(FXCollections.observableArrayList(
+                kapi.KatilimciServisi.etkinlikler(isteyen)));
+        etkinlik.setPromptText("Kontrol edilecek etkinliği seçin");
+        etkinlik.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(model.Etkinlik e) { return e == null ? "" : e.getName() + " · " + e.getDate().format(ZAMAN); }
+            @Override public model.Etkinlik fromString(String s) { return null; }
         });
-        HBox satir = new HBox(10, giris, kontrolEt, yukle);
-        Label not = Ui.etiket("Bilet imzası Ed25519 ile doğrulanır. Geçerli bilet okutulunca \"kullanıldı\" işaretlenir; "
-                + "aynı bilet ikinci kez okutulursa reddedilir ve yöneticiye alarm gider.", "ipucu");
-        not.setWrapText(true);
-        return kart("Kapı Kontrol", satir, sonuc, not);
+        return kart("Kapı Kontrol", etkinlik, KapiPaneli.olustur(pencere, isteyen, etkinlik::getValue, () -> {}));
     }
 
     /** Güvenlik kaydının hash zinciri sağlam mı + son olaylar. */

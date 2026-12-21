@@ -88,13 +88,18 @@ public final class SatisYoneticisi {
             if (b.getDurum() != RezervasyonDurumu.AKTIF || e.isDolu(b.getKoltuk()))
                 throw new KoltukDoluException(b.getKoltuk().getKod());
             YasKontrolu.kontrolEt(m, e);   // yaş sınırı
+            if (b.getKategori() == model.BiletKategorisi.OGRENCI && !OgrenciOnayi.ogrenciMi(m))
+                throw new BiletSistemiException("Öğrenci bileti için Profilim sekmesinden öğrenci onayı almalısınız.");
             guncelEtkinlikler.add(e);
         }
+
+        OgrenciOnayi.biletSiniri(m, biletler);
 
         BigDecimal araToplam = s.toplamTutar();
         IndirimKuponu kupon = null;
         BigDecimal indirim = BigDecimal.ZERO;
         if (kuponKodu != null && !kuponKodu.isBlank()) {
+            KuponServisi.sepetKontrol(s);
             kupon = KuponServisi.dogrula(kuponKodu, m);
             indirim = kupon.indirimHesapla(araToplam);
         }
@@ -257,11 +262,13 @@ public final class SatisYoneticisi {
     /**
      * Yönetici bir etkinliği silerse (iptal) o etkinliğe satılmış TÜM aktif biletler otomatik iade edilir:
      * 24 saat kuralı uygulanmaz, para ödeme yöntemine geri gider. Aksi halde müşterinin parası
-     * "silinmiş" bir etkinlikte kalırdı.
+     * "silinmiş" bir etkinlikte kalırdı. Yalnızca ADMIN yapabilir.
      *
      * @return iade edilen bilet sayısı
      */
-    public synchronized int etkinlikIptalEt(Etkinlik e, String yapan) {
+    public synchronized int etkinlikIptalEt(Etkinlik e, model.Kullanici yapan) {
+        if (yapan == null || yapan.getRol() != model.Rol.ADMIN)
+            throw new SecurityException("Etkinliği yalnızca ADMIN iptal edebilir.");
         int sayi = 0;
         BigDecimal toplam = BigDecimal.ZERO;
         for (Fatura f : faturalar) {
@@ -280,7 +287,7 @@ public final class SatisYoneticisi {
                 BildirimServisi.gonder("⚠️ Biletix: Sayın " + f.getMusteriAdSoyad().split(" ")[0] + ", " + e.getName()
                         + " etkinliği iptal edildi. Biletleriniz otomatik iade edildi. " + iadeSuresi(f, faturaIadesi));
         }
-        GuvenlikLogu.kaydet(GuvenlikLogu.Olay.ETKINLIK_IPTAL, yapan, e.getName() + " · " + sayi + " bilet · " + toplam + " TL iade");
+        GuvenlikLogu.kaydet(GuvenlikLogu.Olay.ETKINLIK_IPTAL, yapan.getKullaniciAdi(), e.getName() + " · " + sayi + " bilet · " + toplam + " TL iade");
         degisiklikDinleyicisi.run();
         return sayi;
     }
@@ -290,6 +297,17 @@ public final class SatisYoneticisi {
         return (int) faturalar.stream().flatMap(f -> f.getBiletler().stream())
                 .filter(b -> b.getEtkinlik().getId().equals(e.getId()) && b.getDurum() == RezervasyonDurumu.AKTIF)
                 .count();
+    }
+
+    /** Yalnızca OrnekSatislar çağırır: ödeme ve bildirim olmadan geçmiş tarihli örnek satış kaydı ekler. */
+    synchronized void ornekSatisEkle(Musteri m, List<Bilet> biletler, Odeme o, LocalDateTime tarih) {
+        BigDecimal toplam = BigDecimal.ZERO;
+        for (Bilet b : biletler) {
+            b.getEtkinlik().doldur(b.getKoltuk().getKod());
+            m.biletEkle(b);
+            toplam = toplam.add(b.fiyatHesapla());
+        }
+        faturalar.add(new Fatura(yeniFaturaNo(), m, biletler, toplam, BigDecimal.ZERO, null, toplam, o, tarih));
     }
 
     // ======================= SORGULAR =======================
@@ -332,7 +350,7 @@ public final class SatisYoneticisi {
                     + ") 3-7 iş günü içinde yansıyacaktır.";
             case "Havale/EFT" -> t + " hesabınıza 1-3 iş günü içinde gönderilecektir.";
             case "Davetiye" -> "Davetiye ücretsiz olduğu için ücret iadesi yoktur.";
-            default -> t + " Biletix cüzdan bakiyenize hemen eklendi.";
+            default -> t + " ödeme yönteminize iade edilecektir.";
         };
     }
 

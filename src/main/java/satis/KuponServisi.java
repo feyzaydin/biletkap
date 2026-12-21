@@ -2,7 +2,9 @@ package satis;
 
 import exception.GecersizKuponException;
 import guvenlik.GuvenlikLogu;
+import model.BiletKategorisi;
 import model.Musteri;
+import model.Sepet;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Kuponların doğrulanması.
@@ -26,6 +29,11 @@ public final class KuponServisi {
     public static final int AZAMI_HATALI_DENEME = 5;
     public static final Duration DENEME_PENCERESI = Duration.ofMinutes(10);
 
+    /** Koşullu kuponlar: kural koda bağlıdır, yönetici silip farklı oranla yeniden açsa da geçerli kalır. */
+    public static final String OGRENCI_KUPONU = "OGRENCI10";
+    public static final String GENC_KUPONU = "GENC10";
+    public static final String HOSGELDIN_KUPONU = "HOSGELDIN50";
+
     private static final Map<String, IndirimKuponu> KUPONLAR = new LinkedHashMap<>();
     private static final Map<String, Deque<Instant>> HATALI_DENEMELER = new HashMap<>();
 
@@ -34,6 +42,32 @@ public final class KuponServisi {
         ekle(new IndirimKuponu("OGRENCI10", 10, yilSonu, 1000));
         ekle(new IndirimKuponu("YILBASI25", 25, yilSonu, 100));
         ekle(new IndirimKuponu("HOSGELDIN50", 50, yilSonu, 20));
+        gencKuponuEkle();
+    }
+
+    /** 18 yaş altı kuponu. Bu kupon çıkmadan önce kaydedilmiş dosyalar yüklenince de bir kez çağrılır. */
+    public static synchronized void gencKuponuEkle() {
+        if (!KUPONLAR.containsKey(GENC_KUPONU))
+            ekle(new IndirimKuponu(GENC_KUPONU, 10, LocalDate.of(LocalDate.now().getYear() + 1, 1, 31), 1000));
+    }
+
+    /** Müşteri kuponun koşulunu sağlamıyorsa nedeni; sağlıyorsa boş. (Kampanyalar sayfası da kullanır.) */
+    public static Optional<String> kosulEngeli(String kod, Musteri m) {
+        return Optional.ofNullable(switch (kod) {
+            case OGRENCI_KUPONU -> OgrenciOnayi.ogrenciMi(m) ? null
+                    : "Bu kupon için Profilim sekmesinden öğrenci onayı almalısınız.";
+            case GENC_KUPONU -> YasKontrolu.onSekizAltiMi(m) ? null : "Bu kupon yalnızca 18 yaş altı içindir.";
+            // İade edilse de alışveriş sayılır; davetiye alışveriş değildir.
+            case HOSGELDIN_KUPONU -> SatisYoneticisi.getInstance().faturalari(m).stream().allMatch(Fatura::isDavetiye) ? null
+                    : "Bu kupon yalnızca ilk alışverişte geçerlidir.";
+            default -> null;
+        });
+    }
+
+    /** Öğrenci bileti zaten indirimlidir; kuponla birleşmez. */
+    public static void sepetKontrol(Sepet s) throws GecersizKuponException {
+        if (s.getBiletler().stream().anyMatch(b -> b.getKategori() == BiletKategorisi.OGRENCI))
+            throw new GecersizKuponException("Öğrenci bileti bulunan sepette kupon kullanılamaz.");
     }
 
     private KuponServisi() {}
@@ -57,13 +91,16 @@ public final class KuponServisi {
         try {
             if (kupon == null) throw new GecersizKuponException("Kupon kodu bulunamadı.");
             kupon.kontrolEt(musteriId, LocalDate.now());
-            return kupon;
         } catch (GecersizKuponException e) {
             denemeler.addLast(simdi);
             // Loga kullanıcının yazdığı kod değil, bizim ret sebebimiz yazılır (log injection önlemi).
             GuvenlikLogu.kaydet(GuvenlikLogu.Olay.KUPON_REDDEDILDI, musteri.getKullaniciAdi(), e.getMessage());
             throw e;
         }
+        // Koşul reddi kod tahmini değildir; hatalı deneme olarak sayılmaz.
+        Optional<String> engel = kosulEngeli(temiz, musteri);
+        if (engel.isPresent()) throw new GecersizKuponException(engel.get());
+        return kupon;
     }
 
     /** Ödeme başarılı olduktan sonra SatisYoneticisi çağırır. */
@@ -89,6 +126,19 @@ public final class KuponServisi {
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.KUPON_OLUSTURULDU, yapan.getKullaniciAdi(),
                 temiz + " %" + yuzde + " · " + limit + " hak · " + sonGecerlilik);
         return k;
+    }
+
+    /**
+     * Yönetici kuponu siler; kod artık kullanılamaz. Eski faturalar etkilenmez (yalnızca kupon kodunu saklarlar).
+     * Not: aynı kodla yeniden kupon açılırsa kullanım geçmişi sıfırdan başlar.
+     */
+    public static synchronized void sil(String kod, model.Kullanici yapan) {
+        if (yapan == null || yapan.getRol() != model.Rol.ADMIN)
+            throw new SecurityException("Kupon silme yetkisi yalnızca ADMIN'dedir.");
+        IndirimKuponu k = KUPONLAR.remove(kod);
+        if (k == null) throw new IllegalArgumentException("Kupon bulunamadı.");
+        GuvenlikLogu.kaydet(GuvenlikLogu.Olay.KUPON_SILINDI, yapan.getKullaniciAdi(),
+                k.getKod() + " · " + k.getKullanimSayisi() + " kez kullanılmıştı");
     }
 
     public static synchronized List<IndirimKuponu> tumKuponlar() { return new ArrayList<>(KUPONLAR.values()); }

@@ -13,8 +13,6 @@ import javafx.stage.Window;
 import model.Bilet;
 import model.Musteri;
 import model.Sepet;
-import odeme.CuzdanServisi;
-import odeme.DijitalCuzdanOdeme;
 import odeme.HavaleOdeme;
 import odeme.KrediKartiOdeme;
 import odeme.Odeme;
@@ -156,6 +154,7 @@ final class OdemeEkrani {
             return;
         }
         try {
+            KuponServisi.sepetKontrol(sepet);
             IndirimKuponu k = KuponServisi.dogrula(txtKupon.getText(), musteri);
             uygulananKupon = k.getKod();
             Ui.durum(lblDurum, "%" + k.getYuzde() + " indirim uygulandı.", "basari");
@@ -186,15 +185,14 @@ final class OdemeEkrani {
     // ================= YÖNTEM =================
 
     private VBox yontemKarti() {
-        RadioButton rKart = secenek("Kredi Kartı"), rHavale = secenek("Havale / EFT"), rCuzdan = secenek("Dijital Cüzdan");
-        HBox secenekler = new HBox(18, rKart, rHavale, rCuzdan);
+        RadioButton rKart = secenek("Kredi Kartı"), rHavale = secenek("Havale / EFT");
+        HBox secenekler = new HBox(18, rKart, rHavale);
 
-        VBox kart = kartFormu(), havale = havaleFormu(), cuzdan = cuzdanFormu();
-        StackPane formlar = new StackPane(kart, havale, cuzdan);
+        VBox kart = kartFormu(), havale = havaleFormu();
+        StackPane formlar = new StackPane(kart, havale);
         formlar.setAlignment(Pos.TOP_LEFT);
         kart.visibleProperty().bind(rKart.selectedProperty());
         havale.visibleProperty().bind(rHavale.selectedProperty());
-        cuzdan.visibleProperty().bind(rCuzdan.selectedProperty());
         rKart.setSelected(true);
 
         Label guven = Ui.etiket("🔒 Kart ödemeleri bankanızın 3D Secure doğrulamasıyla onaylanır. "
@@ -230,12 +228,6 @@ final class OdemeEkrani {
                 d.getControlNewText().matches("[A-Za-z0-9 ]{0,34}") ? d : null));
         return new VBox(8, dikey("GÖNDEREN", txtGonderen), dikey("IBAN", txtIban),
                 Ui.etiket("Demo IBAN: TR33 0006 1005 1978 6457 8413 26", "ipucu"));
-    }
-
-    private VBox cuzdanFormu() {
-        Label bakiye = Ui.etiket(Ui.tl(CuzdanServisi.bakiye(musteri.getId())), "toplam");
-        return new VBox(8, Ui.etiket("CÜZDAN BAKİYENİZ", "alan-etiketi"), bakiye,
-                Ui.etiket("Ödeme tutarı bakiyenizden düşülür; iadeler bakiyenize geri yüklenir.", "ipucu"));
     }
 
     // ================= ÖDE =================
@@ -302,7 +294,7 @@ final class OdemeEkrani {
                         Integer.parseInt(cmbAy.getValue()), cmbYil.getValue(), txtCvv.getText());
             }
             case "Havale / EFT" -> new HavaleOdeme(txtGonderen.getText(), txtIban.getText());
-            default -> new DijitalCuzdanOdeme(musteri.getId());
+            default -> throw new OdemeBasarisizException("Ödeme yöntemi seçilmedi.");
         };
     }
 

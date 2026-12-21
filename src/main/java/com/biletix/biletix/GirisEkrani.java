@@ -36,7 +36,8 @@ public final class GirisEkrani {
     public static void goster(Stage pencere) { new GirisEkrani(pencere).olustur(); }
 
     private void olustur() {
-        TabPane sekmeler = new TabPane(new Tab("Giriş Yap", girisFormu()), new Tab("Kayıt Ol", kayitFormu()));
+        TabPane sekmeler = new TabPane(new Tab("Giriş Yap", girisFormu(false)), new Tab("Kayıt Ol", kayitFormu()),
+                new Tab("Görevli Girişi", girisFormu(true)));
         sekmeler.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         VBox kart = new VBox(sekmeler);
@@ -61,14 +62,16 @@ public final class GirisEkrani {
 
     // ================= GİRİŞ =================
 
-    private Parent girisFormu() {
+    private Parent girisFormu(boolean gorevliGirisi) {
         TextField txtKullanici = alan("Kullanıcı adı");
         PasswordField txtSifre = new PasswordField();
         txtSifre.getStyleClass().add("giris");
         txtSifre.setPromptText("Şifre");
         Button btnGiris = Ui.dugme("Giriş Yap", "dugme-kirmizi");
         btnGiris.setMaxWidth(Double.MAX_VALUE);
-        btnGiris.setDefaultButton(true);
+        // İki giriş sekmesi olduğu için varsayılan düğme yerine alanlarda Enter dinlenir.
+        txtKullanici.setOnAction(e -> txtSifre.requestFocus());
+        txtSifre.setOnAction(e -> btnGiris.fire());
 
         btnGiris.setOnAction(e -> {
             char[] sifre = sifreOku(txtSifre);
@@ -89,11 +92,16 @@ public final class GirisEkrani {
                 return;
             }
             guvenlik.GirisKorumasi.basariliGiris(kAdi);
+            if ((k.get().getRol() == Rol.ORGANIZATOR) != gorevliGirisi) {
+                Ui.durum(lblDurum, gorevliGirisi ? "Bu hesap görevli hesabı değil; \"Giriş Yap\" sekmesini kullanın."
+                        : "Görevli hesapları \"Görevli Girişi\" sekmesinden giriş yapar.", "hata");
+                return;
+            }
             Oturum.ac(k.get());
             yonlendir();
         });
 
-        VBox v = new VBox(8, Ui.etiket("Hoş geldiniz", "sekme-baslik"),
+        VBox v = new VBox(8, Ui.etiket(gorevliGirisi ? "Görevli girişi" : "Hoş geldiniz", "sekme-baslik"),
                 Ui.etiket("KULLANICI ADI", "alan-etiketi"), txtKullanici,
                 Ui.etiket("ŞİFRE", "alan-etiketi"), txtSifre, new Region(), btnGiris);
         v.setPadding(new Insets(22));
@@ -122,7 +130,7 @@ public final class GirisEkrani {
         sayac.play();
     }
 
-    /** Rolüne göre ekran: Admin/Organizatör → Yönetici Paneli (1. Kişi), Müşteri → Müşteri ekranı. */
+    /** Rolüne göre ekran: Admin → Yönetici Paneli (1. Kişi), Görevli → Görevli ekranı, Müşteri → Müşteri ekranı. */
     private void yonlendir() {
         if (Oturum.yoneticiMi()) {
             try {
@@ -135,6 +143,8 @@ public final class GirisEkrani {
             } catch (IOException ex) {
                 Ui.durum(lblDurum, "Yönetici paneli açılamadı.", "hata");
             }
+        } else if (Oturum.getKullanici().getRol() == Rol.ORGANIZATOR) {
+            GorevliEkrani.goster(pencere);
         } else {
             MusteriEkrani.goster(pencere);
         }
@@ -193,8 +203,12 @@ public final class GirisEkrani {
         dogum.getStyleClass().add("giris");
         g.add(Ui.etiket("DOĞUM TARİHİ", "alan-etiketi"), 0, satir++, 2, 1);
         g.add(dogum, 0, satir++, 2, 1);
-        Label bosluk = Ui.etiket(" ", "ipucu");   // diğer alanlardaki hata satırı kadar boşluk
-        g.add(bosluk, 0, satir++, 2, 1);
+        Label dogumHata = hataEtiketi();
+        // Alan boşalınca mesaj silinmez: geçersiz tarih alandan çıkınca temizleniyor, nedeni görünür kalsın.
+        dogum.getEditor().textProperty().addListener((o, eski, yeni) -> {
+            if (!yeni.isEmpty()) dogumHata.setText(dogumHatasi(yeni));
+        });
+        g.add(dogumHata, 0, satir++, 2, 1);
         satir = tekli(g, satir, "CEP TELEFONU", tel, Dogrulayici::telefon);
         satir = tekli(g, satir, "E-POSTA", eposta, Dogrulayici::eposta);
         satir = tekli(g, satir, "KULLANICI ADI", kAdi, Dogrulayici::kullaniciAdi);
@@ -202,6 +216,7 @@ public final class GirisEkrani {
         g.add(Ui.etiket("ŞİFRE (TEKRAR)", "alan-etiketi"), 1, satir++);
         g.add(sifre, 0, satir);
         g.add(sifre2, 1, satir++);
+        g.add(Ui.sifreKurallari(sifre), 0, satir++, 2, 1);
 
         Button kaydol = Ui.dugme("Kayıt Ol", "dugme-kirmizi");
         kaydol.setMaxWidth(Double.MAX_VALUE);
@@ -235,6 +250,18 @@ public final class GirisEkrani {
                 kaydol);
         v.setPadding(new Insets(22));
         return v;
+    }
+
+    private static String dogumHatasi(String metin) {
+        if (metin.length() < 10) return "Tarihi gg.aa.yyyy olarak tamamlayın.";
+        java.time.LocalDate t = Ui.tarihCoz(metin);
+        if (t == null) return "Böyle bir tarih yok.";
+        try {
+            satis.YasKontrolu.dogrula(t);
+            return "";
+        } catch (IllegalArgumentException ex) {
+            return ex.getMessage();
+        }
     }
 
     private int tekli(GridPane g, int satir, String etiket, TextField t, Function<String, String> kural) {
@@ -307,7 +334,7 @@ public final class GirisEkrani {
     }
 
     /** Şifreyi char[] olarak alır ve alanı temizler. */
-    private static char[] sifreOku(PasswordField p) {
+    static char[] sifreOku(PasswordField p) {
         CharSequence cs = p.getCharacters();
         char[] c = new char[cs.length()];
         for (int i = 0; i < c.length; i++) c[i] = cs.charAt(i);

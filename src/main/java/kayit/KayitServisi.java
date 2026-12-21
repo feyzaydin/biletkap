@@ -5,7 +5,6 @@ import guvenlik.GuvenlikLogu;
 import model.Etkinlik;
 import model.EtkinlikKatalogu;
 import model.KullaniciDeposu;
-import odeme.CuzdanServisi;
 import satis.KuponServisi;
 import satis.SepetDeposu;
 import satis.SatisYoneticisi;
@@ -81,14 +80,20 @@ public final class KayitServisi {
 
     // ======================= KAYDET =======================
 
+    /** Okunamayan kayıt dosyası kenara alınamadıysa true: üzerine yazıp eski veriyi yok etmemek için kayıt durur. */
+    private static boolean kayitDurduruldu;
+
     public static synchronized void kaydet() throws IOException {
+        if (kayitDurduruldu)
+            throw new IOException("Eski kayıt dosyası okunamadı ve yedeklenemedi; üzerine yazılmıyor: " + veriDosyasi());
         VeriPaketi paket = new VeriPaketi(
                 VeriDeposu.getMekanlar(), VeriDeposu.getSanatcilar(),
                 EtkinlikKatalogu.getInstance().getEvents(), KullaniciDeposu.getInstance().getKullanicilar(),
                 SatisYoneticisi.getInstance().getFaturalar(), KuponServisi.tumKuponlar(),
-                CuzdanServisi.tumBakiyeler(), SepetDeposu.tumu(), SatisYoneticisi.getInstance().getFaturaSayaci());
+                SepetDeposu.tumu(), SatisYoneticisi.getInstance().getFaturaSayaci());
 
         paket.dogumTarihleri.putAll(satis.YasKontrolu.tumu());
+        paket.ogrenciOnaylari.putAll(satis.OgrenciOnayi.tumu());
         paket.kullanilanBiletler.putAll(kapi.KapiKontrolu.tumu());
 
         ByteArrayOutputStream bayt = new ByteArrayOutputStream();
@@ -143,18 +148,16 @@ public final class KayitServisi {
                 in.setObjectInputFilter(FILTRE);
                 p = (VeriPaketi) in.readObject();
             }
-            if (p.surum != VeriPaketi.SURUM) return Sonuc.OKUNAMADI;
+            if (p.surum != VeriPaketi.SURUM) return okunamadi("sürüm " + p.surum);
             uygula(p);
             return Sonuc.YUKLENDI;
         } catch (InvalidClassException e) {
             // Filtrenin reddi = saldırı şüphesi. Sürüm farkı (eski program sürümünün dosyası) ise kurcalama değildir.
             if (String.valueOf(e.getMessage()).contains("REJECTED"))
                 return butunlukHatasi("izin verilmeyen sınıf: " + e.getMessage());
-            System.err.println("[biletix] Kayıt dosyası eski bir sürüme ait, okunamadı: " + e.getMessage());
-            return Sonuc.OKUNAMADI;
+            return okunamadi("farklı bir sürüme ait: " + e.getMessage());
         } catch (IOException | ClassNotFoundException | ClassCastException e) {
-            System.err.println("[biletix] Kayıt okunamadı: " + e.getMessage());
-            return Sonuc.OKUNAMADI;
+            return okunamadi(String.valueOf(e.getMessage()));
         }
     }
 
@@ -167,7 +170,8 @@ public final class KayitServisi {
         KullaniciDeposu.getInstance().geriYukle(p.kullanicilar);
         SatisYoneticisi.getInstance().geriYukle(p.faturalar, p.faturaSayaci);
         KuponServisi.geriYukle(p.kuponlar);
-        CuzdanServisi.geriYukle(p.cuzdanBakiyeleri);
+        if (!p.gencKuponuTanimli) KuponServisi.gencKuponuEkle();
+        satis.OgrenciOnayi.geriYukle(p.ogrenciOnaylari);
         SepetDeposu.geriYukle(p.sepetler == null ? new java.util.HashMap<>() : p.sepetler);
         satis.YasKontrolu.geriYukle(p.dogumTarihleri);
         kapi.KapiKontrolu.geriYukle(p.kullanilanBiletler);
@@ -175,18 +179,30 @@ public final class KayitServisi {
 
     private static Sonuc butunlukHatasi(String sebep) {
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.VERI_BUTUNLUK_HATASI, "sistem", sebep);
-        try {
-            String zaman = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
-            Files.move(veriDosyasi(), klasor().resolve("veri.bin.bozuk-" + zaman));
-        } catch (IOException ignored) {
-            // kenara alınamazsa da yüklenmez; bir sonraki kayıt üzerine yazar
-        }
+        kenaraAl("bozuk");
         return Sonuc.BUTUNLUK_HATASI;
+    }
+
+    /** Okunamayan dosya silinmez, yedeklenir: önceden bir sonraki kayıt eski verinin üzerine yazıyordu. */
+    private static Sonuc okunamadi(String sebep) {
+        System.err.println("[biletix] Kayıt dosyası okunamadı (" + sebep + "); yedeklenip örnek verilerle açılıyor.");
+        kenaraAl("okunamadi");
+        return Sonuc.OKUNAMADI;
+    }
+
+    private static void kenaraAl(String ek) {
+        String zaman = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        try {
+            Files.move(veriDosyasi(), klasor().resolve("veri.bin." + ek + "-" + zaman));
+        } catch (IOException e) {
+            kayitDurduruldu = true;
+            System.err.println("[biletix] Kayıt dosyası yedeklenemedi, bu oturumda kayıt yapılmayacak: " + e.getMessage());
+        }
     }
 
     // ======================= ANAHTAR ve İMZA =======================
 
-    private static byte[] hmac(byte[] veri) throws IOException {
+    static byte[] hmac(byte[] veri) throws IOException {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(anahtar(), "HmacSHA256"));
