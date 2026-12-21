@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.UUID;
 
 public abstract class Etkinlik implements Serializable {
+    /** Sabit sürüm numarası: sınıfa metod eklemek eski kayıt dosyalarını bozmasın. */
+    private static final long serialVersionUID = -2958117706875251566L;
     private String id = UUID.randomUUID().toString();
     private String name;
     private LocalDateTime date;          // tarih ve saat birlikte
@@ -29,6 +31,8 @@ public abstract class Etkinlik implements Serializable {
     }
 
     public String getId(){ return id;}
+    /** Yalnızca veritabanından okurken çağrılır: nesne, kayıtlı kimliğiyle geri yüklenir. */
+    public void kimligiYukle(String id){ this.id=id;}
     public String getName(){ return name;}
     public LocalDateTime getDate(){ return date;}
     public Salon getPlace(){ return place;}

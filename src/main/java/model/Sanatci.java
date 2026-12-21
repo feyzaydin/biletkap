@@ -4,6 +4,8 @@ import java.io.Serializable;
 import java.util.UUID;
 
 public class Sanatci implements Serializable {
+    /** Sabit sürüm numarası: sınıfa metod eklemek eski kayıt dosyalarını bozmasın. */
+    private static final long serialVersionUID = 7111786316288176103L;
     private String id = UUID.randomUUID().toString();
     private String firstName;
     private String lastName;
@@ -19,6 +21,8 @@ public class Sanatci implements Serializable {
         this.genre=genre;
     }
     public String getId(){return id;}
+    /** Yalnızca veritabanından okurken çağrılır: nesne, kayıtlı kimliğiyle geri yüklenir. */
+    public void kimligiYukle(String id){ this.id=id;}
     public String getFirstName(){return firstName;}
     public String getLastName(){return lastName;}
     /** Ad ve soyad birlikte, ör. "Ayla Demir". */

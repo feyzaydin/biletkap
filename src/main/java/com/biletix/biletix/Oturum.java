@@ -23,6 +23,13 @@ public final class Oturum {
         kullanici = k;
         sepet = k instanceof Musteri m ? satis.SepetDeposu.al(m.getId()) : new Sepet();
     }
+    /** Ortak veritabanından veri yeniden yüklenince: oturum aynı kişinin yeni nesnesine bağlanır. */
+    static void yenidenBagla() {
+        if (kullanici == null) return;
+        String id = kullanici.getId();
+        model.KullaniciDeposu.getInstance().getKullanicilar().stream().filter(k -> k.getId().equals(id)).findFirst()
+                .ifPresent(Oturum::ac);
+    }
     static void kapat() { kullanici = null; sepet = new Sepet(); }
 
     /** Yetki kontrolü ekranda değil burada yapılır: yalnızca butonu gizlemek yetmez (Bölüm 5). */

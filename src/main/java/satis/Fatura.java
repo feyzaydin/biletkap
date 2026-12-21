@@ -56,6 +56,21 @@ public class Fatura implements Serializable {
         this.odeme = odeme;
     }
 
+    /** Yalnızca kayıt servisi: veritabanından okunan fatura. */
+    public Fatura(String no, LocalDateTime tarih, String musteriId, String musteriAdSoyad, List<Bilet> biletler,
+                  BigDecimal araToplam, BigDecimal indirim, String kuponKodu, BigDecimal toplam, Odeme odeme) {
+        this.no = no;
+        this.tarih = tarih;
+        this.musteriId = musteriId;
+        this.musteriAdSoyad = musteriAdSoyad;
+        this.biletler = new ArrayList<>(biletler);
+        this.araToplam = araToplam;
+        this.indirim = indirim;
+        this.kuponKodu = kuponKodu;
+        this.toplam = toplam;
+        this.odeme = odeme;
+    }
+
     public String getNo() { return no; }
     public LocalDateTime getTarih() { return tarih; }
     public String getMusteriId() { return musteriId; }
@@ -73,7 +88,7 @@ public class Fatura implements Serializable {
     }
 
     /** Ücretsiz davetiye mi? (raporlarda satıştan ayrı sayılır) */
-    public boolean isDavetiye() { return odeme instanceof odeme.DavetiyeOdeme; }
+    public boolean isDavetiye() { return odeme.getYontemAdi().equals("Davetiye"); }
 
     public boolean iceriyor(Bilet b) {
         return biletler.stream().anyMatch(x -> x.getId().equals(b.getId()));

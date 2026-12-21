@@ -24,7 +24,6 @@ public final class MusteriEkrani {
     static final DateTimeFormatter TARIH = DateTimeFormatter.ofPattern("dd MMM yyyy, EEEE HH:mm", Locale.forLanguageTag("tr"));
 
     private final Stage pencere;
-    private final Musteri musteri;
     private final Label lblDurum = Ui.etiket("", "durum");
     private final Tab tabSepet = new Tab();
     private final TableView<Bilet> tblSepet = new TableView<>();
@@ -34,34 +33,37 @@ public final class MusteriEkrani {
 
     private MusteriEkrani(Stage pencere) {
         this.pencere = pencere;
-        this.musteri = Oturum.musteriGerekli();   // müşteri değilse ekran açılmaz
+        Oturum.musteriGerekli();   // müşteri değilse ekran açılmaz
     }
+
+    /** Alanda tutulmaz: ortak veritabanından veri tazelenince müşteri nesnesi değişir. */
+    private static Musteri musteri() { return Oturum.musteriGerekli(); }
 
     public static void goster(Stage pencere) { new MusteriEkrani(pencere).olustur(); }
 
     private void olustur() {
         Button cikis = Ui.dugme("Çıkış", "dugme-cerceve", "dugme-kucuk");
         cikis.setOnAction(e -> { Oturum.kapat(); GirisEkrani.goster(pencere); });
-        Label kim = Ui.etiket(musteri.getAdSoyad() + "  ·  " + musteri.getTelefonMaskeli(), "baslik-alt");
+        Label kim = Ui.etiket(musteri().getAdSoyad() + "  ·  " + musteri().getTelefonMaskeli(), "baslik-alt");
 
         tabSepet.setContent(sepetSayfasi());
         TabPane sekmeler = new TabPane(new Tab("Etkinlikler", etkinlikSayfasi()), tabSepet,
                 new Tab("Biletlerim", biletlerimSayfasi()),
-                KampanyaSayfasi.sekme(musteri),   // 3. Kişi: kuponlar
-                ProfilSayfasi.sekme(musteri));
+                KampanyaSayfasi.sekme(musteri()),   // 3. Kişi: kuponlar
+                ProfilSayfasi.sekme(pencere, () -> kim.setText(musteri().getAdSoyad() + "  ·  " + musteri().getTelefonMaskeli())));
         sekmeler.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        sekmeler.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> yenile());
+        sekmeler.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> { kayit.KayitServisi.tazele(); yenile(); });
 
         HBox alt = new HBox(lblDurum);
         alt.getStyleClass().add("alt-cubuk");
-        Ui.durum(lblDurum, "Hoş geldiniz, " + musteri.getAd() + ". Bir etkinlik seçip koltuklarınızı belirleyin.", null);
+        Ui.durum(lblDurum, "Hoş geldiniz, " + musteri().getAd() + ". Bir etkinlik seçip koltuklarınızı belirleyin.", null);
         int cikan = satis.SepetDeposu.sonTemizlenen();   // 3. Kişi: kayıtlı sepetten bayat biletler
         if (cikan > 0)
-            Ui.durum(lblDurum, "Hoş geldiniz, " + musteri.getAd() + ". Sepetinizdeki " + cikan
+            Ui.durum(lblDurum, "Hoş geldiniz, " + musteri().getAd() + ". Sepetinizdeki " + cikan
                     + " bilet artık satın alınamadığı (satıldı / etkinlik geçti) için çıkarıldı.", "hata");
 
         BorderPane kok = Ui.temali(new BorderPane(sekmeler, Ui.baslik("Bilet Al", kim, cikis), null, alt, null));
-        pencere.setTitle("Biletix – " + musteri.getKullaniciAdi());
+        pencere.setTitle("Biletix – " + musteri().getKullaniciAdi());
         pencere.setScene(Ui.sahne(kok, 1250, 800));
         Ui.ortala(pencere);
         yenile();
@@ -153,8 +155,11 @@ public final class MusteriEkrani {
     }
 
     private void koltukSec(Etkinlik e) {
-        String mekan = VeriDeposu.mekanBul(e.getPlace()).map(Mekan::getName).orElse("");
-        KoltukSecimi.ac(pencere, e, mekan, Oturum.getSepet());
+        kayit.KayitServisi.tazele();   // koltuk planı güncel açılsın
+        EtkinlikKatalogu.getInstance().bul(e.getId()).ifPresentOrElse(guncel -> {
+            String mekan = VeriDeposu.mekanBul(guncel.getPlace()).map(Mekan::getName).orElse("");
+            KoltukSecimi.ac(pencere, guncel, mekan, Oturum.getSepet());
+        }, () -> Ui.durum(lblDurum, e.getName() + " artık satışta değil.", "hata"));
         yenile();
     }
 
@@ -188,8 +193,14 @@ public final class MusteriEkrani {
      * Koltuklar ancak ödeme başarılı olunca SatisYoneticisi tarafından doldurulur.
      */
     private void odemeyeGec() {
+        int once = Oturum.getSepet().getBiletler().size();
+        if (kayit.KayitServisi.tazele() && Oturum.getSepet().getBiletler().size() < once) {
+            yenile();
+            Ui.durum(lblDurum, "Sepetinizdeki bazı koltuklar az önce satıldı ve çıkarıldı. Sepetinizi kontrol edin.", "hata");
+            return;
+        }
         if (Oturum.getSepet().isBos()) { Ui.durum(lblDurum, "Sepetiniz boş.", "hata"); return; }
-        OdemeEkrani.ac(pencere, musteri, Oturum.getSepet()).ifPresentOrElse(f -> {
+        OdemeEkrani.ac(pencere, musteri(), Oturum.getSepet()).ifPresentOrElse(f -> {
             yenile();
             Ui.durum(lblDurum, "Ödeme başarılı. Fatura no: " + f.getNo(), "basari");
             FaturaEkrani.goster(pencere, f);
@@ -240,7 +251,7 @@ public final class MusteriEkrani {
         });
 
         return kart(new HBox(10, Ui.etiket("Biletlerim", "kart-baslik"), chkIadeler, Ui.bosluk(),
-                Ui.etiket("Kimlik: " + musteri.getTcMaskeli() + "  ·  " + musteri.getEposta(), "ipucu")), tblBiletler, alt);
+                Ui.etiket("Kimlik: " + musteri().getTcMaskeli() + "  ·  " + musteri().getEposta(), "ipucu")), tblBiletler, alt);
     }
 
     private void iadeEt(Bilet b) {
@@ -252,7 +263,7 @@ public final class MusteriEkrani {
         onay.setHeaderText("Bilet iadesi");
         if (onay.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
         try {
-            java.math.BigDecimal tutar = satis.SatisYoneticisi.getInstance().iadeEt(musteri, b);
+            java.math.BigDecimal tutar = satis.SatisYoneticisi.getInstance().iadeEt(musteri(), b);
             Ui.durum(lblDurum, "İade tamamlandı: " + Ui.tl(tutar) + " ödeme yönteminize geri yatırıldı.", "basari");
         } catch (exception.BiletSistemiException | SecurityException ex) {
             Ui.durum(lblDurum, ex.getMessage(), "hata");
@@ -269,7 +280,7 @@ public final class MusteriEkrani {
         tabSepet.setText("Sepetim (" + s.getBiletler().size() + ")");
         // 3. Kişi: iade edilenler varsayılan olarak gizli; refresh() ile durum sütunu da güncellenir
         // (aynı Bilet nesneleri tekrar verildiğinde tablo hücreleri kendini yenilemiyordu).
-        tblBiletler.setItems(FXCollections.observableArrayList(musteri.getBiletler().stream()
+        tblBiletler.setItems(FXCollections.observableArrayList(musteri().getBiletler().stream()
                 .filter(b -> chkIadeler.isSelected() || b.getDurum() == RezervasyonDurumu.AKTIF).toList()));
         tblBiletler.refresh();
         tblSepet.refresh();

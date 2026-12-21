@@ -1,5 +1,6 @@
 package com.biletix.biletix;
 
+import hesap.HesapServisi;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
@@ -7,21 +8,30 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 import model.Musteri;
 import satis.OgrenciOnayi;
 import satis.YasKontrolu;
 
 import java.time.format.DateTimeFormatter;
 
-/** Müşterinin "Profilim" sekmesi: kendi bilgileri ve öğrenci onayı. */
+/** Müşterinin "Profilim" sekmesi: kendi bilgileri, öğrenci onayı ve hesap işlemleri. */
 final class ProfilSayfasi {
     private static final DateTimeFormatter TARIH = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private ProfilSayfasi() {}
 
-    static Tab sekme(Musteri m) {
+    /** @param degisti telefon gibi bir bilgi değişince üst başlığı yeniler */
+    static Tab sekme(Stage pencere, Runnable degisti) {
         Tab t = new Tab("Profilim");
-        VBox sayfa = new VBox(16, bilgiler(m), ogrenci(m));
+        VBox bilgi = new VBox();
+        Runnable yenile = () -> {
+            bilgi.getChildren().setAll(bilgiler(Oturum.musteriGerekli()));
+            degisti.run();
+        };
+        bilgi.getChildren().setAll(bilgiler(Oturum.musteriGerekli()));
+        t.setOnSelectionChanged(e -> { if (t.isSelected() && Oturum.getKullanici() instanceof Musteri) yenile.run(); });
+        VBox sayfa = new VBox(16, bilgi, ogrenci(Oturum.musteriGerekli()), degistir(pencere, yenile), sil(pencere));
         sayfa.setPadding(new Insets(20, 24, 20, 24));
         ScrollPane sp = new ScrollPane(sayfa);
         sp.setFitToWidth(true);
@@ -57,8 +67,8 @@ final class ProfilSayfasi {
         kodSatiri.setVisible(false);
         HBox epostaSatiri = new HBox(10, eposta, gonder);
         epostaSatiri.setAlignment(Pos.CENTER_LEFT);
-        // Mail sistemi bağlanınca bu not kalkacak.
-        Label not = Ui.etiket("Onay 1 yıl geçerlidir. Mail gönderimi henüz bağlı değil: kod şimdilik ekranda bildirim olarak görünür.", "ipucu");
+        Label not = Ui.etiket("Onay 1 yıl geçerlidir. " + (bildirim.MailServisi.aktif()
+                ? "Kod gelmediyse spam klasörüne de bakın." : "Bu bilgisayarda mail ayarı yok: kod ekranın köşesinde görünür."), "ipucu");
         not.setWrapText(true);
 
         Runnable durumYaz = () -> {
@@ -76,10 +86,12 @@ final class ProfilSayfasi {
 
         gonder.setOnAction(e -> {
             try {
-                OgrenciOnayi.kodGonder(m, eposta.getText());
+                boolean gitti = OgrenciOnayi.kodGonder(m, eposta.getText(),
+                        h -> javafx.application.Platform.runLater(() -> Ui.durum(durum, h, "hata")));
                 kodSatiri.setVisible(true);
                 kod.requestFocus();
-                Ui.durum(durum, "Kod gönderildi. 10 dakika içinde girin.", null);
+                Ui.durum(durum, gitti ? "Kod gönderiliyor. 10 dakika içinde girin."
+                        : "Az önce kod gönderildi. Yeni kod için 1 dakika bekleyin.", null);
             } catch (IllegalArgumentException ex) {
                 Ui.durum(durum, ex.getMessage(), "hata");
             }
@@ -99,6 +111,75 @@ final class ProfilSayfasi {
         eposta.setOnAction(e -> gonder.fire());
         kod.setOnAction(e -> onayla.fire());
         return kart("Öğrenciyim", durum, epostaSatiri, kodSatiri, not);
+    }
+
+    private static VBox degistir(Stage pencere, Runnable yenile) {
+        Label durum = Ui.etiket("", "durum");
+        durum.setWrapText(true);
+        TextField tel = alan("5XXXXXXXXX"), eposta = alan("yeni@alan.com");
+        tel.setTextFormatter(new TextFormatter<>(GirisEkrani.sadeceRakam(10)));
+        eposta.setTextFormatter(new TextFormatter<>(GirisEkrani.azami(model.Dogrulayici.EPOSTA_AZAMI)));
+        PasswordField sifre = new PasswordField();
+        sifre.getStyleClass().add("giris");
+        sifre.setPromptText("Şu anki şifreniz");
+        Button telDegis = Ui.dugme("Telefonu Değiştir", "dugme-lacivert"), epostaDegis = Ui.dugme("E-postayı Değiştir", "dugme-lacivert");
+        telDegis.setOnAction(e -> islem(durum, () -> {
+            String yeni = tel.getText();
+            Musteri m = Oturum.musteriGerekli();
+            if (!KodEkrani.sor(pencere, "Telefonunuzu değiştirmek için mailinize gelen kodu girin", m.getEposta(),
+                    h -> HesapServisi.telefonKoduGonder(m, yeni, h), kod -> HesapServisi.telefonDegistir(m, yeni, kod))) return;
+            tel.clear();
+            yenile.run();
+            Ui.durum(durum, "Telefon numaranız değişti.", "basari");
+        }));
+        epostaDegis.setOnAction(e -> islem(durum, () -> {
+            String yeni = eposta.getText().strip();
+            Musteri m = Oturum.musteriGerekli();
+            char[] s = GirisEkrani.sifreOku(sifre);
+            try {
+                if (!KodEkrani.sor(pencere, "Yeni adresinize gelen kodu girin", yeni,
+                        h -> HesapServisi.epostaKoduGonder(m, s.clone(), yeni, h), kod -> HesapServisi.epostaDegistir(m, yeni, kod))) return;
+            } finally {
+                java.util.Arrays.fill(s, '\0');
+            }
+            eposta.clear();
+            yenile.run();
+            Ui.durum(durum, "E-posta adresiniz değişti.", "basari");
+        }));
+        GridPane g = new GridPane();
+        g.setHgap(10);
+        g.setVgap(10);
+        eposta.setPrefWidth(260);
+        g.addRow(0, Ui.etiket("YENİ TELEFON", "alan-etiketi"), tel);
+        g.add(telDegis, 3, 0);
+        g.addRow(1, Ui.etiket("YENİ E-POSTA", "alan-etiketi"), eposta, sifre, epostaDegis);
+        return kart("Telefon ve e-posta", g, durum);
+    }
+
+    private static VBox sil(Stage pencere) {
+        Label durum = Ui.etiket("", "durum");
+        durum.setWrapText(true);
+        Label not = Ui.etiket("Kişisel bilgileriniz silinir ve geri getirilemez. Geçmiş satışlar isimsiz olarak kalır. "
+                + "Yaklaşan etkinliğe biletiniz varsa önce iade etmelisiniz.", "ipucu");
+        not.setWrapText(true);
+        Button b = Ui.dugme("Hesabımı Sil", "dugme-kirmizi");
+        b.setOnAction(e -> islem(durum, () -> {
+            Musteri m = Oturum.musteriGerekli();
+            if (!KodEkrani.sor(pencere, "Hesabınız kalıcı olarak silinecek. Onaylamak için mailinize gelen kodu girin", m.getEposta(),
+                    h -> HesapServisi.silmeKoduGonder(m, h), kod -> HesapServisi.hesapSil(m, kod))) return;
+            Oturum.kapat();
+            GirisEkrani.goster(pencere);
+        }));
+        return kart("Hesabı sil", not, b, durum);
+    }
+
+    private static void islem(Label durum, Runnable is) {
+        try {
+            Ui.durum(durum, "", null);
+            is.run();
+        } catch (IllegalArgumentException ex) {
+            Ui.durum(durum, ex.getMessage(), "hata");
+        }
     }
 
     private static TextField alan(String ipucu) {

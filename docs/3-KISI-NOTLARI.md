@@ -18,7 +18,7 @@
 | `satis` (ek) | `YasKontrolu` | Doğum tarihi ve etkinlik yaş sınırı |
 | `satis` (ek) | `SatisYoneticisi.yoneticiIadesi`, `davetiyeOlustur`; `odeme.DavetiyeOdeme` | Gerekçeli yönetici iadesi, 0 TL davetiye (raporda ayrı) |
 | `model` (ek) | `KullaniciDeposu.organizatorOlustur` | ADMIN'in açtığı görevli (organizatör) hesabı |
-| `bildirim` | `BildirimServisi`, `TelegramIstemcisi` | Doğrulama kodu, satın alma, iade, iptal bildirimleri (Telegram ya da ekranda simüle) |
+| `bildirim` | `MailServisi`, `MailIstemcisi`, `BildirimServisi` | Doğrulama kodu, bilet, iade, iptal mailleri; banka kodu ekranda simüle |
 | `com.biletix.biletix` | `OdemeEkrani`, `FaturaEkrani`, `RaporEkrani` | Ekranlar; "Raporlar & Yönetim" penceresinde Genel Bakış, Etkinlikler, Satışlar, Kullanıcılar, Güvenlik sekmeleri |
 
 Arkadaşların dosyalarındaki küçük bağlantılar (hepsinde "3. Kişi" yorumu var):
@@ -47,19 +47,17 @@ Arkadaşların dosyalarındaki küçük bağlantılar (hepsinde "3. Kişi" yorum
 - Uygulamayı pencereyi kapatarak kapatın; IntelliJ'nin kırmızı "Stop" düğmesi kapanışta kaydetmeyi atlar
   (satış ve iadeler zaten anında kaydedilir, yönetici paneli değişiklikleri kapanışta kaydedilir).
 
-## Telegram kurulumu (isteğe bağlı)
+## Mail
 
-1. Telegram'da @BotFather'a `/newbot` yazıp bot oluşturun, verdiği token'ı not alın (kimseyle paylaşmayın, repoya yazmayın).
-2. Oluşan bota kendi telefonunuzdan `/start` yazın.
-3. Uygulamayı en az bir kez çalıştırdıktan sonra terminalde `nano ~/.biletix/telegram.properties` açıp tek satır yazın:
-   `token=BURAYA_TOKEN` → Ctrl+O, Enter, Ctrl+X.
-4. Uygulamayı yeniden başlatın. İlk bildirimde uygulama sohbeti kendisi bulur ve kaydeder.
-Telegram ayarlı değilse ya da internet yoksa bildirimler ekranın sağ üstünde "telefon bildirimi" olarak görünür.
+Doğrulama kodları (üyelik, şifremi unuttum, telefon/e-posta değiştirme, hesap silme, öğrenci onayı), bilet QR'ları, iade
+bilgileri ve güvenlik alarmları maille gider. Ayar `~/.biletix/veritabani.properties` dosyasındadır (`mail_adres`,
+`mail_sifre`: Gmail uygulama şifresi); repoya yazılmaz. Ayar yoksa mailler ekranın köşesinde görünür.
+Kod 10 dakika ve 5 deneme geçerlidir; bir adrese dakikada 1, saatte 5 kod gider. Testler gerçek mail göndermez.
 
 ## Sunum: canlı güvenlik gösterileri
 
 1. **Kaba kuvvet:** 3 kez yanlış şifre → "giriş 30 saniye kilitlendi". Raporlar → Güvenlik sekmesinde kayıtlar görünür.
-2. **3D Secure:** kartla ödemede banka penceresi açılır; kod telefona (Telegram) gelir. Yanlış kod → kalan hak; 3 yanlışta ödeme iptal.
+2. **3D Secure:** kartla ödemede banka penceresi açılır; kod ekranın köşesinde görünür (simülasyon). Yanlış kod → kalan hak; 3 yanlışta ödeme iptal.
 3. **Ödeme reddi:** `4000…0002` kartıyla öde → hata; koltuk dolmadı, bilet eklenmedi ("önce kontrol, sonra para, en son değişiklik").
 4. **Kayıt dosyası kurcalama:** uygulamayı kapat, terminalde
    `printf 'X' | dd of=~/.biletix/veri.bin bs=1 seek=500 conv=notrunc` → uygulamayı aç →

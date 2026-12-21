@@ -27,6 +27,9 @@ public final class AfisDeposu {
     private static final byte[] JPG_IMZASI = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
     private static final Path KLASOR = Path.of(System.getProperty("user.home"), ".biletix", "afisler");
 
+    /** Afiş kopyalarının klasörü (kayit.Veritabani diğer bilgisayarlardan gelen afişleri buraya indirir). */
+    public static Path klasor() { return KLASOR; }
+
     private AfisDeposu() {}
 
     /** Dosya kullanılabilir bir afişse null, değilse kullanıcıya gösterilecek hata mesajını döndürür. */

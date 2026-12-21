@@ -70,6 +70,8 @@ final class RaporEkrani {
     }
 
     private void doldur() {
+        kayit.KayitServisi.tazele();
+        GirisKorumasi.esitle(model.KullaniciDeposu.getInstance().getKullanicilar().stream().map(Kullanici::getKullaniciAdi).toList());
         int secili = Math.max(0, sekmeler.getSelectionModel().getSelectedIndex());
         sekmeler.getTabs().clear();
         try {
@@ -497,7 +499,32 @@ final class RaporEkrani {
     }
 
     /** Güvenlik kaydının hash zinciri sağlam mı + son olaylar. */
-    private static VBox guvenlikKarti() {
+    private VBox guvenlikKarti() {
+        if (!kayit.KayitServisi.ortakMi()) return yerelGuvenlikKarti();
+        try {
+            var log = kayit.KayitServisi.ortakGuvenlikKaydi(isteyen, 100);
+            Label durum = log.bozuk().isEmpty()
+                    ? Ui.etiket("✓ Bütün bilgisayarların güvenlik kaydı sağlam (hash zinciri doğrulandı)", "durum", "basari")
+                    : Ui.etiket("✗ Şu bilgisayarların kaydı değiştirilmiş: " + String.join(", ", log.bozuk()), "durum", "hata");
+            TableView<String[]> t = new TableView<>(FXCollections.observableArrayList(
+                    log.olaylar().stream().map(s -> s.split("\\|", -1)).filter(s -> s.length == 5).toList()));
+            t.getStyleClass().add("tablo");
+            t.getColumns().add(sutun("ZAMAN", s -> s[0], 150));
+            t.getColumns().add(sutun("OLAY", s -> s[1], 190));
+            t.getColumns().add(sutun("KULLANICI", s -> s[2], 110));
+            t.getColumns().add(sutun("AYRINTI", s -> s[3], 230));
+            t.getColumns().add(sutun("BİLGİSAYAR", s -> s[4], 150));
+            t.setPrefHeight(480);
+            t.setPlaceholder(new Label("Henüz güvenlik olayı yok."));
+            return kart("Güvenlik Olayları · bütün bilgisayarlar (son 100)", durum, t);
+        } catch (IOException ex) {
+            VBox yerel = yerelGuvenlikKarti();
+            yerel.getChildren().add(1, Ui.etiket(ex.getMessage() + " Yalnızca bu bilgisayarın kayıtları gösteriliyor.", "durum", "hata"));
+            return yerel;
+        }
+    }
+
+    private static VBox yerelGuvenlikKarti() {
         int bozuk = GuvenlikLogu.dogrula();
         Label durum = bozuk < 0
                 ? Ui.etiket("✓ Güvenlik kaydı bütünlüğü sağlam (hash zinciri doğrulandı)", "durum", "basari")

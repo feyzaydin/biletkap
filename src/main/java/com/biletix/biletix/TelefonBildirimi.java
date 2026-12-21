@@ -13,7 +13,7 @@ import javafx.stage.StageStyle;
 import javafx.util.Duration;
 
 /**
- * Telegram ayarlı değilken bildirimleri ekranın sağ üst köşesinde "telefon bildirimi" gibi gösterir
+ * Bankanın telefona gönderdiği kodu (ve mail ayarı yoksa mailleri) ekranın sağ üst köşesinde "telefon bildirimi" gibi gösterir
  * (simülasyon). Tıklayınca ya da 12 saniye sonra kapanır.
  */
 final class TelefonBildirimi {
@@ -23,7 +23,7 @@ final class TelefonBildirimi {
 
     static void goster(String mesaj) {
         if (!Platform.isFxApplicationThread()) { Platform.runLater(() -> goster(mesaj)); return; }
-        Label baslik = Ui.etiket("📱  Telefon bildirimi (simülasyon)", "alan-etiketi");
+        Label baslik = Ui.etiket(mesaj.startsWith("✉") ? "Mail (simülasyon)" : "📱  Telefon bildirimi (simülasyon)", "alan-etiketi");
         Label metin = Ui.etiket(mesaj);
         metin.setWrapText(true);
         metin.setMaxWidth(340);

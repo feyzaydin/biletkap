@@ -1,6 +1,5 @@
 package com.biletix.biletix;
 
-import bildirim.BildirimServisi;
 import exception.OdemeBasarisizException;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -47,9 +46,7 @@ final class BankaDogrulamaEkrani {
         Stage p = new Stage();
         Label banka = Ui.etiket("🏦  Örnek Bank · 3D Secure", "kart-baslik");
         Label bilgi = Ui.etiket("İşyeri: Biletix\nTutar: " + Ui.tl(d.getTutar()) + "\nKart: **** **** **** " + kart.getSonDortHane());
-        Label kanal = Ui.etiket(BildirimServisi.telegramAktif()
-                ? "Telefonunuza (Telegram) gönderilen 6 haneli doğrulama kodunu girin."
-                : "Telefonunuza gönderilen 6 haneli doğrulama kodunu girin. (Simülasyon: kod ekranın köşesinde görünür.)", "ipucu");
+        Label kanal = Ui.etiket("Telefonunuza gönderilen 6 haneli doğrulama kodunu girin. (Simülasyon: kod ekranın köşesinde görünür.)", "ipucu");
         kanal.setWrapText(true);
 
         TextField kod = new TextField();

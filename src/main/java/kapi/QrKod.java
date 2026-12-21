@@ -31,7 +31,7 @@ public final class QrKod {
         }
     }
 
-    /** QR + altında kısa kod yazılı PNG (Telegram'a göndermek / dosyaya kaydetmek için). */
+    /** QR + altında kısa kod yazılı PNG (bilet maili için). */
     public static byte[] png(String metin, String altYazi) {
         boolean[][] m = uret(metin, 360);
         int w = m[0].length, h = m.length, ek = 50;

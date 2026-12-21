@@ -37,6 +37,8 @@ final class GorevliEkrani {
     private final Label lblBaslik = Ui.etiket("Kişi Listesi", "kart-baslik");
     private final Label lblSayac = Ui.etiket("", "sayac");
 
+    private boolean yenileniyor;
+
     private GorevliEkrani(Stage pencere) { this.pencere = pencere; }
 
     static void goster(Stage pencere) { new GorevliEkrani(pencere).olustur(); }
@@ -69,7 +71,11 @@ final class GorevliEkrani {
                 setGraphic(v);
             }
         });
-        lstEtkinlik.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> { txtAra.clear(); yenile(); });
+        lstEtkinlik.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> {
+            if (yenileniyor) return;
+            txtAra.clear();
+            yenile();
+        });
         VBox.setVgrow(lstEtkinlik, Priority.ALWAYS);
         VBox k = new VBox(12, Ui.etiket("Etkinlikler", "kart-baslik"), lstEtkinlik);
         k.getStyleClass().add("kart");
@@ -120,12 +126,23 @@ final class GorevliEkrani {
     }
 
     private void yenile() {
+        if (kayit.KayitServisi.tazele()) etkinlikleriYenile();
         Etkinlik e = lstEtkinlik.getSelectionModel().getSelectedItem();
         if (e == null) kisiler.clear();
         else kisiler.setAll(KatilimciServisi.liste(gorevli, e));
         lblBaslik.setText(e == null ? "Kişi Listesi" : e.getName());
         lblSayac.setText(kisiler.size() + " kişi · " + kisiler.stream().filter(k -> k.giris() != null).count() + " giriş yaptı");
         filtrele();
+    }
+
+    /** Ortak veritabanında etkinlikler değiştiyse listeyi, seçimi koruyarak yeniler. */
+    private void etkinlikleriYenile() {
+        Etkinlik secili = lstEtkinlik.getSelectionModel().getSelectedItem();
+        yenileniyor = true;
+        lstEtkinlik.getItems().setAll(KatilimciServisi.etkinlikler(gorevli));
+        lstEtkinlik.getItems().stream().filter(e -> secili != null && e.getId().equals(secili.getId())).findFirst()
+                .ifPresent(e -> lstEtkinlik.getSelectionModel().select(e));
+        yenileniyor = false;
     }
 
     private void filtrele() {

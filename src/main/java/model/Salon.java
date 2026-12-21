@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.UUID;
 
 public class Salon implements Serializable {
+    /** Sabit sürüm numarası: sınıfa metod eklemek eski kayıt dosyalarını bozmasın. */
+    private static final long serialVersionUID = -1317801022433006540L;
     private String id = UUID.randomUUID().toString();
     private String name;
     private int standing_capacity;
@@ -39,6 +41,8 @@ public class Salon implements Serializable {
     }
 
     public String getId(){ return id;}
+    /** Yalnızca veritabanından okurken çağrılır: nesne, kayıtlı kimliğiyle geri yüklenir. */
+    public void kimligiYukle(String id){ this.id=id;}
     public String getName(){ return name;}
     public int getLine_number(){return line_number;}
     public int getSeats_per_line(){return seats_per_line;}

@@ -5,7 +5,7 @@ import exception.GecersizKuponException;
 import exception.IadeReddedildiException;
 import exception.KoltukDoluException;
 import exception.OdemeBasarisizException;
-import bildirim.BildirimServisi;
+import bildirim.MailServisi;
 import guvenlik.GuvenlikLogu;
 import model.Bilet;
 import model.Etkinlik;
@@ -47,7 +47,14 @@ public final class SatisYoneticisi {
     /** Satış/iade sonrası çağrılır (KayitServisi buraya "dosyaya kaydet" işini bağlar). */
     private Runnable degisiklikDinleyicisi = () -> {};
 
+    /** Ortak veritabanı kipinde dolu; yerel dosya kipinde null. */
+    private OrtakKayit ortak;
+
     private SatisYoneticisi() {}
+
+    /** Kayıt servisi bağlar. */
+    public synchronized void setOrtakKayit(OrtakKayit o) { ortak = o; }
+    public synchronized OrtakKayit getOrtakKayit() { return ortak; }
 
     public static synchronized SatisYoneticisi getInstance() {
         if (instance == null) instance = new SatisYoneticisi();
@@ -105,6 +112,13 @@ public final class SatisYoneticisi {
         }
         BigDecimal toplam = araToplam.subtract(indirim);
 
+        // Ortak veritabanı: koltuk/kupon başka bir bilgisayarda alınmış olabilir; para çekilmeden önce sorulur.
+        String faturaNo = null;
+        if (ortak != null) {
+            ortak.satisOncesi(m, biletler, kupon);
+            faturaNo = yeniFaturaNo();
+        }
+
         // ---------- 2) ÖDEME ----------
         if (toplam.signum() > 0) {
             try {
@@ -117,6 +131,17 @@ public final class SatisYoneticisi {
         }
 
         // ---------- 3) DEĞİŞİKLİK ----------
+        biletler.forEach(Bilet::fiyatiSabitle);
+        Fatura f = new Fatura(faturaNo != null ? faturaNo : yeniFaturaNo(), m, biletler, araToplam, indirim,
+                kupon == null ? null : kupon.getKod(), toplam, o);
+        if (ortak != null) {
+            try {
+                ortak.satisYaz(f, kupon);   // önce veritabanı: reddederse bellekte hiçbir şey değişmez
+            } catch (BiletSistemiException ex) {
+                if (toplam.signum() > 0) o.iadeEt(toplam);
+                throw ex;
+            }
+        }
         List<Bilet> eklenenler = new ArrayList<>();
         try {
             for (int i = 0; i < biletler.size(); i++) {
@@ -134,23 +159,15 @@ public final class SatisYoneticisi {
         }
 
         if (kupon != null) KuponServisi.kullanildi(kupon, m.getId());
-        Fatura f = new Fatura(yeniFaturaNo(), m, biletler, araToplam, indirim,
-                kupon == null ? null : kupon.getKod(), toplam, o);
         faturalar.add(f);
         s.temizle();
 
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.SATIS, m.getKullaniciAdi(),
                 f.getNo() + " " + biletler.size() + " bilet " + toplam + " TL " + o.getYontemAdi());
-        BildirimServisi.gonder("🎟️ Biletix: Sayın " + m.getAd() + ", " + f.getNo() + " numaralı siparişiniz onaylandı. "
-                + biletler.size() + " bilet, toplam " + tl(toplam) + " (" + o.getYontemAdi() + "). "
-                + "QR biletleriniz Biletlerim sekmesinde. İyi eğlenceler!");
-        for (Bilet b : biletler) {   // Telegram ayarlıysa her bilet QR görseliyle telefona gelir
-            String kod = kapi.BiletImzasi.kisaKod(b);
-            BildirimServisi.gonderFoto(() -> kapi.QrKod.png(kapi.BiletImzasi.qrIcerigi(b), kod),
-                    "🎫 " + b.getEtkinlik().getName() + " · Koltuk " + b.getKoltuk().getKod() + " · "
-                            + b.getEtkinlik().getDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-                            + "\nBilet kodu: " + kod + "\nBu QR'ı kimseyle paylaşmayın: ilk okutulan bilet geçerli sayılır.");
-        }
+        MailServisi.bilgi(m.getEposta(), "Biletleriniz hazır · " + f.getNo(), "Sayın " + m.getAd() + ", " + f.getNo()
+                + " numaralı siparişiniz onaylandı.\n" + biletler.size() + " bilet, toplam " + tl(toplam) + " (" + o.getYontemAdi()
+                + ").\nQR'ları kimseyle paylaşmayın: ilk okutulan bilet geçerli sayılır. İyi eğlenceler!",
+                biletler.stream().map(SatisYoneticisi::qr).toList());
         degisiklikDinleyicisi.run();
         return f;
     }
@@ -183,14 +200,15 @@ public final class SatisYoneticisi {
         Fatura f = faturaBul(b).orElseThrow(() -> new IadeReddedildiException("Bu biletin faturası bulunamadı."));
         BigDecimal tutar = f.biletinOdenenTutari(b);
 
+        if (ortak != null) ortak.iadeYaz(b);
         b.setDurum(RezervasyonDurumu.IADE_EDILDI);
         e.bosalt(b.getKoltuk().getKod());
         if (tutar.signum() > 0) f.getOdeme().iadeEt(tutar);
 
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.IADE, m.getKullaniciAdi(),
                 f.getNo() + " " + b.getKoltuk().getKod() + " " + tutar + " TL");
-        BildirimServisi.gonder("💸 Biletix: Sayın " + m.getAd() + ", " + e.getName() + " · " + b.getKoltuk().getKod()
-                + " biletinizin iadesi alındı. " + iadeSuresi(f, tutar));
+        MailServisi.bilgi(m.getEposta(), "Bilet iadeniz alındı", "Sayın " + m.getAd() + ", " + e.getName() + " · "
+                + b.getKoltuk().getKod() + " biletinizin iadesi alındı. " + iadeSuresi(f, tutar), List.of());
         degisiklikDinleyicisi.run();
         return tutar;
     }
@@ -207,19 +225,24 @@ public final class SatisYoneticisi {
             throw new SecurityException("Yönetici iadesini yalnızca ADMIN yapabilir.");
         if (gerekce == null || gerekce.strip().length() < 10)
             throw new IadeReddedildiException("Gerekçe zorunludur (en az 10 karakter).");
+        Fatura f = faturaBul(b).orElseThrow(() -> new IadeReddedildiException("Bu biletin faturası bulunamadı."));
+        // Veri arada yeniden yüklendiyse ekrandaki bilet eski nesnedir; faturadaki günceli kullanılır.
+        String biletId = b.getId();
+        b = f.getBiletler().stream().filter(x -> x.getId().equals(biletId)).findFirst().orElseThrow();
         if (b.getDurum() == RezervasyonDurumu.IADE_EDILDI)
             throw new IadeReddedildiException("Bu bilet zaten iade edilmiş.");
         if (kapi.KapiKontrolu.kullanildiMi(b))
             throw new IadeReddedildiException("Kapıdan giriş yapılmış bilet iade edilemez.");
-        Fatura f = faturaBul(b).orElseThrow(() -> new IadeReddedildiException("Bu biletin faturası bulunamadı."));
         BigDecimal tutar = f.biletinOdenenTutari(b);
+        if (ortak != null) ortak.iadeYaz(b);
         b.setDurum(RezervasyonDurumu.IADE_EDILDI);
         EtkinlikKatalogu.getInstance().bul(b.getEtkinlik().getId()).orElse(b.getEtkinlik()).bosalt(b.getKoltuk().getKod());
         if (tutar.signum() > 0) f.getOdeme().iadeEt(tutar);
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.YONETICI_IADESI, yapan.getKullaniciAdi(),
                 f.getNo() + " " + b.getKoltuk().getKod() + " " + tutar + " TL · gerekçe: " + gerekce.strip());
-        BildirimServisi.gonder("💸 Biletix: Sayın " + f.getMusteriAdSoyad().split(" ")[0] + ", " + b.getEtkinlik().getName()
-                + " · " + b.getKoltuk().getKod() + " biletiniz müşteri hizmetleri tarafından iade edildi. " + iadeSuresi(f, tutar));
+        MailServisi.bilgi(eposta(f), "Biletiniz iade edildi", "Sayın " + f.getMusteriAdSoyad().split(" ")[0] + ", "
+                + b.getEtkinlik().getName() + " · " + b.getKoltuk().getKod() + " biletiniz müşteri hizmetleri tarafından iade edildi. "
+                + iadeSuresi(f, tutar), List.of());
         degisiklikDinleyicisi.run();
         return tutar;
     }
@@ -238,21 +261,24 @@ public final class SatisYoneticisi {
         if (e == null || k == null || m == null) throw new BiletSistemiException("Etkinlik, koltuk ve müşteri seçilmelidir.");
         Etkinlik guncel = EtkinlikKatalogu.getInstance().bul(e.getId())
                 .orElseThrow(() -> new BiletSistemiException("Etkinlik artık satışta değil."));
+        // Veri arada yeniden yüklendiyse formdaki koltuk ve müşteri eski nesnelerdir; günceli bulunur.
+        k = guncel.getPlace().getKoltuk(k.getKod());
+        if (k == null) throw new BiletSistemiException("Etkinliğin salonu değişmiş; koltuğu yeniden seçin.");
+        m = guncelMusteri(m);
         if (guncel.isDolu(k)) throw new KoltukDoluException(k.getKod());
         Bilet b = k.isVip() ? new model.VIPBilet(guncel, k) : new model.StandartBilet(guncel, k);
-        guncel.doldur(k.getKod());
-        m.biletEkle(b);
+        b.fiyatiSabitle();
         BigDecimal fiyat = b.fiyatHesapla();
         Fatura f = new Fatura(yeniFaturaNo(), m, List.of(b), fiyat, fiyat, "DAVETIYE", BigDecimal.ZERO,
                 new odeme.DavetiyeOdeme(yapan.getKullaniciAdi(), gerekce.strip()));
+        if (ortak != null) ortak.satisYaz(f, null);
+        guncel.doldur(k.getKod());
+        m.biletEkle(b);
         faturalar.add(f);
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.DAVETIYE_VERILDI, yapan.getKullaniciAdi(),
                 guncel.getName() + " " + k.getKod() + " → " + m.getKullaniciAdi() + " · " + gerekce.strip());
-        BildirimServisi.gonder("🎁 Biletix: Sayın " + m.getAd() + ", " + guncel.getName() + " için davetiyeniz hazır (Koltuk "
-                + k.getKod() + "). Biletinizi Biletlerim sekmesinde görebilirsiniz.");
-        String kod = kapi.BiletImzasi.kisaKod(b);
-        BildirimServisi.gonderFoto(() -> kapi.QrKod.png(kapi.BiletImzasi.qrIcerigi(b), kod),
-                "🎁 Davetiye · " + guncel.getName() + " · Koltuk " + k.getKod() + "\nBilet kodu: " + kod);
+        MailServisi.bilgi(m.getEposta(), "Davetiyeniz hazır", "Sayın " + m.getAd() + ", " + guncel.getName()
+                + " için davetiyeniz hazır (Koltuk " + k.getKod() + ").", List.of(qr(b)));
         degisiklikDinleyicisi.run();
         return f;
     }
@@ -266,9 +292,12 @@ public final class SatisYoneticisi {
      *
      * @return iade edilen bilet sayısı
      */
-    public synchronized int etkinlikIptalEt(Etkinlik e, model.Kullanici yapan) {
+    public synchronized int etkinlikIptalEt(Etkinlik e, model.Kullanici yapan) throws BiletSistemiException {
         if (yapan == null || yapan.getRol() != model.Rol.ADMIN)
             throw new SecurityException("Etkinliği yalnızca ADMIN iptal edebilir.");
+        if (ortak != null)
+            ortak.etkinlikIptalYaz(e, faturalar.stream().flatMap(f -> f.getBiletler().stream())
+                    .filter(b -> b.getEtkinlik().getId().equals(e.getId()) && b.getDurum() == RezervasyonDurumu.AKTIF).toList());
         int sayi = 0;
         BigDecimal toplam = BigDecimal.ZERO;
         for (Fatura f : faturalar) {
@@ -284,9 +313,11 @@ public final class SatisYoneticisi {
                 sayi++;
             }
             if (faturaIadesi.signum() > 0)
-                BildirimServisi.gonder("⚠️ Biletix: Sayın " + f.getMusteriAdSoyad().split(" ")[0] + ", " + e.getName()
-                        + " etkinliği iptal edildi. Biletleriniz otomatik iade edildi. " + iadeSuresi(f, faturaIadesi));
+                MailServisi.bilgi(eposta(f), "Etkinlik iptal edildi", "Sayın " + f.getMusteriAdSoyad().split(" ")[0] + ", " + e.getName()
+                        + " etkinliği iptal edildi. Biletleriniz otomatik iade edildi. " + iadeSuresi(f, faturaIadesi), List.of());
         }
+        // Kayıttan önce katalogdan çıkar; yoksa kayıt, etkinliği veritabanında yeniden satışa açardı.
+        EtkinlikKatalogu.getInstance().bul(e.getId()).ifPresent(EtkinlikKatalogu.getInstance()::remove);
         GuvenlikLogu.kaydet(GuvenlikLogu.Olay.ETKINLIK_IPTAL, yapan.getKullaniciAdi(), e.getName() + " · " + sayi + " bilet · " + toplam + " TL iade");
         degisiklikDinleyicisi.run();
         return sayi;
@@ -305,9 +336,30 @@ public final class SatisYoneticisi {
         for (Bilet b : biletler) {
             b.getEtkinlik().doldur(b.getKoltuk().getKod());
             m.biletEkle(b);
+            b.fiyatiSabitle();
             toplam = toplam.add(b.fiyatHesapla());
         }
-        faturalar.add(new Fatura(yeniFaturaNo(), m, biletler, toplam, BigDecimal.ZERO, null, toplam, o, tarih));
+        faturaSayaci++;
+        faturalar.add(new Fatura(faturaNo(faturaSayaci), m, biletler, toplam, BigDecimal.ZERO, null, toplam, o, tarih));
+    }
+
+    // ======================= HESAP SİLME =======================
+
+    public static final String SILINMIS = "Silinmiş Müşteri";
+
+    /** Henüz gerçekleşmemiş bir etkinliğe geçerli bileti var mı? */
+    public static boolean gelecekBiletiVar(Musteri m) {
+        return m.getBiletler().stream().anyMatch(b -> b.getDurum() == RezervasyonDurumu.AKTIF
+                && b.getEtkinlik().getDate().isAfter(LocalDateTime.now()));
+    }
+
+    /** Yalnızca HesapServisi çağırır: müşterinin faturaları isimsiz kalır, tutarlar ve biletler değişmez. */
+    public synchronized void musteriyiAnonimlestir(Musteri m) throws BiletSistemiException {
+        if (gelecekBiletiVar(m)) throw new BiletSistemiException("Yaklaşan etkinliğe bileti olan hesap silinemez.");
+        if (ortak != null) ortak.hesapSilYaz(m);
+        faturalar.replaceAll(f -> !f.getMusteriId().equals(m.getId()) ? f
+                : new Fatura(f.getNo(), f.getTarih(), f.getMusteriId(), SILINMIS, f.getBiletler(), f.getAraToplam(), f.getIndirim(),
+                f.getKuponKodu(), f.getToplam(), new odeme.KayitliOdeme(f.getOdeme().getYontemAdi(), "-")));
     }
 
     // ======================= SORGULAR =======================
@@ -354,12 +406,32 @@ public final class SatisYoneticisi {
         };
     }
 
+    private static MailServisi.Gorsel qr(Bilet b) {
+        String kod = kapi.BiletImzasi.kisaKod(b);
+        return new MailServisi.Gorsel(b.getEtkinlik().getName() + " · Koltuk " + b.getKoltuk().getKod() + " · "
+                + b.getEtkinlik().getDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")) + " · " + kod,
+                () -> kapi.QrKod.png(kapi.BiletImzasi.qrIcerigi(b), kod));
+    }
+
+    /** Fatura sahibinin adresi; hesabını sildiyse null (mail gitmez). */
+    private static String eposta(Fatura f) {
+        return model.KullaniciDeposu.getInstance().getKullanicilar().stream().filter(k -> k.getId().equals(f.getMusteriId()))
+                .map(model.Kullanici::getEposta).findFirst().orElse(null);
+    }
+
     private static String tl(BigDecimal b) {
         return java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("tr-TR")).format(b);
     }
 
-    private String yeniFaturaNo() {
-        faturaSayaci++;
-        return String.format("FTR-%d-%06d", Year.now().getValue(), faturaSayaci);
+    private static Musteri guncelMusteri(Musteri m) {
+        return model.KullaniciDeposu.getInstance().getKullanicilar().stream()
+                .filter(k -> k.getId().equals(m.getId()) && k instanceof Musteri).map(k -> (Musteri) k).findFirst().orElse(m);
     }
+
+    private String yeniFaturaNo() throws BiletSistemiException {
+        faturaSayaci = ortak != null ? ortak.faturaSirasi() : faturaSayaci + 1;
+        return faturaNo(faturaSayaci);
+    }
+
+    private static String faturaNo(long sira) { return String.format("FTR-%d-%06d", Year.now().getValue(), sira); }
 }
